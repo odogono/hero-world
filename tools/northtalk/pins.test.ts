@@ -1,8 +1,13 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+
 import { expect, test } from 'bun:test';
 
-import { mixRef, pinErrors, tsVersion } from './pins';
+import { manifests, mixRef, pinErrors, tsVersion } from './pins';
 
 const HEAD = '5bae9a9938925d7609476726b4cc8b5acd33277e';
+const heads = (v: string) => (v === '0.7.0' ? HEAD : undefined);
 
 test('reads the ref a mix.exs pins', () => {
   const source = `{:north_talk,\n github: "odogono/odgn-talk",\n sparse: "impl/elixir",\n ref: "${HEAD}"},`;
@@ -17,14 +22,83 @@ test('reads only an exact @northtalk/ts version', () => {
   ).toBeUndefined();
 });
 
-test('accepts pins on one commit, and names a mix.exs that differs', () => {
-  const mix = new Map([
-    ['a/mix.exs', HEAD],
-    ['b/mix.exs', 'abc123']
+test('accepts every manifest on one pairing', () => {
+  expect(
+    pinErrors(
+      [{ file: 'a/package.json', pin: '0.7.0' }],
+      [{ file: 'a/mix.exs', pin: HEAD }],
+      heads
+    )
+  ).toEqual([]);
+});
+
+test('rejects a missing pin, a mismatch, and nothing to check', () => {
+  expect(
+    pinErrors(
+      [
+        { file: 'a/package.json', pin: '0.7.0' },
+        { file: 'candidate:b/package.json', pin: undefined }
+      ],
+      [
+        { file: 'a/mix.exs', pin: HEAD },
+        { file: 'candidate:b/mix.exs', pin: 'abc123' },
+        { file: 'c/mix.exs', pin: undefined }
+      ],
+      heads
+    )
+  ).toEqual([
+    'candidate:b/package.json must depend on an exact @northtalk/ts version',
+    'c/mix.exs must pin north_talk to a ref',
+    `candidate:b/mix.exs pins odgn-talk abc123, but @northtalk/ts 0.7.0 is ${HEAD}`
   ]);
-  expect(pinErrors(new Map([['a/mix.exs', HEAD]]), '0.7.0', HEAD)).toEqual([]);
-  expect(pinErrors(mix, '0.7.0', HEAD)).toEqual([
-    `b/mix.exs pins odgn-talk abc123, but @northtalk/ts 0.7.0 is ${HEAD}`
+  expect(
+    pinErrors(
+      [
+        { file: 'a/package.json', pin: '0.7.0' },
+        { file: 'b/package.json', pin: '0.8.0' }
+      ],
+      [{ file: 'a/mix.exs', pin: HEAD }],
+      heads
+    )[0]
+  ).toContain('different @northtalk/ts releases');
+  expect(pinErrors([], [], heads)).toEqual([
+    'found no package.json or no mix.exs to check'
   ]);
-  expect(pinErrors(mix, undefined, undefined)).toHaveLength(1);
+});
+
+test("checks Mua's manifests always, and a candidate's while one is enabled", () => {
+  const root = mkdtempSync(join(tmpdir(), 'pins-'));
+  const touch = (file: string) => {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(join(root, file), '');
+  };
+  try {
+    touch('packages/ecs-talk/package.json');
+    const without = manifests(root);
+    expect(without.checkout).toBeUndefined();
+    expect(without.ts.map(m => m.label)).toEqual([
+      'packages/mua-world/package.json',
+      'packages/ecs-talk/package.json'
+    ]);
+    expect(without.mix.map(m => m.label)).toEqual([
+      'packages/mua_world/mix.exs',
+      'packages/mua_server/mix.exs'
+    ]);
+
+    mkdirSync(join(root, '.odgn-ecs'));
+    writeFileSync(
+      join(root, '.odgn-ecs/state.json'),
+      JSON.stringify({ checkout: '/elsewhere/odgn-ecs' })
+    );
+    const with_ = manifests(root);
+    expect(with_.checkout).toBe('/elsewhere/odgn-ecs');
+    expect(with_.mix.map(m => m.label)).toEqual([
+      'packages/mua_world/mix.exs',
+      'packages/mua_server/mix.exs',
+      'candidate:impl/elixir/odgn_ecs_talk/mix.exs',
+      'candidate:impl/elixir/odgn_ecs_engine/mix.exs'
+    ]);
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
 });

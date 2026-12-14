@@ -1,17 +1,22 @@
 #!/usr/bin/env bun
-// Checks that ecs-talk and every Mix package use one odgn-talk commit (ADR
-// 0021): each mix.exs pins `north_talk` to a ref, and ecs-talk depends on a
-// `@northtalk/ts` release, whose registry `gitHead` is the commit it was
-// published from.
+// Checks that Hero World and the ECS libraries it uses name one NorthTalk
+// pairing (ADR 0021): every package.json that depends on `@northtalk/ts`
+// names one exact release, and every mix.exs pins `north_talk` to the commit
+// that release was published from (its registry `gitHead`).
+//
+// It checks Mua's direct dependencies (mua-world, mua_world, mua_server),
+// the ECS copies in packages/ while they are there, and, while
+// tools/ecs/override.ts has a candidate odgn-ecs checkout enabled, the
+// candidate's adapter and engine in both languages. Each of those must pin
+// NorthTalk; a missing pin, a mismatch, or nothing to check fails.
 //
 //   bun tools/northtalk/pins.ts
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dir, '../..');
-const PACKAGE = 'packages/ecs-talk/package.json';
 
-/** The `north_talk` ref a mix.exs pins, or undefined if it has none */
+/** The ref a mix.exs pins `north_talk` to, or undefined if it has none */
 export const mixRef = (source: string): string | undefined =>
   /\{:north_talk,[^}]*?ref:\s*"([0-9a-f]+)"/s.exec(source)?.[1];
 
@@ -22,26 +27,95 @@ export const tsVersion = (json: string): string | undefined => {
   return v && /^\d+\.\d+\.\d+$/.test(v) ? v : undefined;
 };
 
+/** A manifest that must pin NorthTalk, and what it pins */
+export type Pin = { file: string; pin: string | undefined };
+
 /** The problems with these pins, if any */
 export const pinErrors = (
-  mix: ReadonlyMap<string, string | undefined>,
-  version: string | undefined,
-  gitHead: string | undefined
+  ts: Pin[],
+  mix: Pin[],
+  gitHead: (version: string) => string | undefined
 ): string[] => {
   const errors: string[] = [];
-  if (!version) {
-    errors.push(`${PACKAGE} must depend on an exact @northtalk/ts version`);
-  } else if (!gitHead) {
+  if (ts.length === 0 || mix.length === 0) {
+    errors.push('found no package.json or no mix.exs to check');
+  }
+  for (const { file, pin } of ts) {
+    if (!pin) {
+      errors.push(`${file} must depend on an exact @northtalk/ts version`);
+    }
+  }
+  for (const { file, pin } of mix) {
+    if (!pin) {
+      errors.push(`${file} must pin north_talk to a ref`);
+    }
+  }
+  const versions = [...new Set(ts.map(p => p.pin).filter(Boolean))] as string[];
+  if (versions.length > 1) {
+    errors.push(
+      `the package.json files name different @northtalk/ts releases: ${ts
+        .map(p => `${p.file} ${p.pin}`)
+        .join(', ')}`
+    );
+  }
+  const [version] = versions;
+  const head = version ? gitHead(version) : undefined;
+  if (version && !head) {
     errors.push(`@northtalk/ts ${version} has no gitHead in the registry`);
   }
-  for (const [file, ref] of mix) {
-    if (ref && gitHead && ref !== gitHead) {
+  for (const { file, pin } of mix) {
+    if (pin && head && pin !== head) {
       errors.push(
-        `${file} pins odgn-talk ${ref}, but @northtalk/ts ${version} is ${gitHead}`
+        `${file} pins odgn-talk ${pin}, but @northtalk/ts ${version} is ${head}`
       );
     }
   }
   return errors;
+};
+
+/** Mua's own, which always pin NorthTalk */
+const MUA_TS = ['packages/mua-world/package.json'];
+const MUA_MIX = ['packages/mua_world/mix.exs', 'packages/mua_server/mix.exs'];
+/** The ECS copies that pin it, while they are in packages/ */
+const COPIES_TS = [
+  'packages/ecs-talk/package.json',
+  'packages/ecs-engine/package.json'
+];
+const COPIES_MIX = [
+  'packages/odgn_ecs_talk/mix.exs',
+  'packages/odgn_ecs_engine/mix.exs'
+];
+/** A candidate odgn-ecs checkout's, while one is enabled */
+const CANDIDATE_TS = [
+  'impl/ts/ecs-talk/package.json',
+  'impl/ts/ecs-engine/package.json'
+];
+const CANDIDATE_MIX = [
+  'impl/elixir/odgn_ecs_talk/mix.exs',
+  'impl/elixir/odgn_ecs_engine/mix.exs'
+];
+
+/** The manifests to check: Mua's, the copies there are, and a candidate's */
+export const manifests = (root: string) => {
+  const state = join(root, '.odgn-ecs/state.json');
+  const checkout = existsSync(state)
+    ? (JSON.parse(readFileSync(state, 'utf8')) as { checkout: string }).checkout
+    : undefined;
+  const at = (base: string, label: string) => (file: string) => ({
+    label: `${label}${file}`,
+    path: join(base, file)
+  });
+  const ts = [
+    ...MUA_TS.map(at(root, '')),
+    ...COPIES_TS.filter(f => existsSync(join(root, f))).map(at(root, '')),
+    ...(checkout ? CANDIDATE_TS.map(at(checkout, 'candidate:')) : [])
+  ];
+  const mix = [
+    ...MUA_MIX.map(at(root, '')),
+    ...COPIES_MIX.filter(f => existsSync(join(root, f))).map(at(root, '')),
+    ...(checkout ? CANDIDATE_MIX.map(at(checkout, 'candidate:')) : [])
+  ];
+  return { checkout, mix, ts };
 };
 
 const fetchGitHead = async (version: string) => {
@@ -54,28 +128,33 @@ const fetchGitHead = async (version: string) => {
   return ((await response.json()) as { gitHead?: string }).gitHead;
 };
 
+const read = (path: string) =>
+  existsSync(path) ? readFileSync(path, 'utf8') : undefined;
+
 if (import.meta.main) {
-  const mix = new Map<string, string | undefined>();
-  for (const dir of readdirSync(join(ROOT, 'packages'))) {
-    try {
-      const file = `packages/${dir}/mix.exs`;
-      const ref = mixRef(readFileSync(join(ROOT, file), 'utf8'));
-      if (ref) {
-        mix.set(file, ref);
-      }
-    } catch {
-      // not a Mix package
-    }
-  }
-  const version = tsVersion(readFileSync(join(ROOT, PACKAGE), 'utf8'));
-  const gitHead = version ? await fetchGitHead(version) : undefined;
-  const errors = pinErrors(mix, version, gitHead);
+  const found = manifests(ROOT);
+  const ts = found.ts.map(({ label, path }) => {
+    const text = read(path);
+    return { file: label, pin: text ? tsVersion(text) : undefined };
+  });
+  const mix = found.mix.map(({ label, path }) => {
+    const text = read(path);
+    return { file: label, pin: text ? mixRef(text) : undefined };
+  });
+  const versions = [...new Set(ts.map(p => p.pin).filter(Boolean))] as string[];
+  const heads = new Map(
+    await Promise.all(
+      versions.map(async v => [v, await fetchGitHead(v)] as const)
+    )
+  );
+  const errors = pinErrors(ts, mix, v => heads.get(v));
   for (const error of errors) {
     console.error(`northtalk pins: ${error}`);
   }
   if (errors.length === 0) {
     console.log(
-      `northtalk pins: @northtalk/ts ${version} and ${mix.size} mix.exs files at ${gitHead}`
+      `northtalk pins: @northtalk/ts ${versions[0]} in ${ts.length} package.json files and ${mix.length} mix.exs files at ${heads.get(versions[0]!)}` +
+        (found.checkout ? `, with the candidate ${found.checkout}` : '')
     );
   }
   process.exit(errors.length === 0 ? 0 : 1);
