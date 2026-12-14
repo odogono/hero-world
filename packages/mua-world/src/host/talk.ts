@@ -1,4 +1,4 @@
-import { elements, fromScript, type EcsTalk } from 'ecs-talk';
+import { elements, fromScript, type EcsTalk } from 'odgn-ecs-talk';
 import { get, query, type Eid, type Store } from 'odgn-ecs/store';
 
 import {

@@ -1,5 +1,5 @@
-import type { Delivery, Step } from 'ecs-engine';
-import { abandon, outcome, type Outcome, type Pending } from 'ecs-talk';
+import type { Delivery, Step } from 'odgn-ecs-engine';
+import { abandon, outcome, type Outcome, type Pending } from 'odgn-ecs-talk';
 
 import type { Value } from '@northtalk/ts';
 

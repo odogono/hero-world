@@ -1,5 +1,5 @@
-import { ensureTables, takeWaiting } from 'ecs-engine';
-import { elements } from 'ecs-talk';
+import { ensureTables, takeWaiting } from 'odgn-ecs-engine';
+import { elements } from 'odgn-ecs-talk';
 import { get, type Eid, type Store } from 'odgn-ecs/store';
 
 /**

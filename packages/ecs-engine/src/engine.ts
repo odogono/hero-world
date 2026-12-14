@@ -4,7 +4,7 @@ import {
   type EcsTalk,
   type Outcome,
   type Pending
-} from 'ecs-talk';
+} from 'odgn-ecs-talk';
 import {
   dueSystems,
   nextDue,
