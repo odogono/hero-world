@@ -1,0 +1,35 @@
+# Hero World against an unpublished odgn-ecs (docs/agents/ecs-candidate.md):
+# clones odgn-ecs at ODGN_ECS_REF (main by default), enables and disables it
+# twice, then enables it with the ECS copies deleted, reports where each
+# dependency resolves, and runs Mua's checks on it. Runs on PRs that touch
+# the override, and by hand with ODGN_ECS_REF set to try another candidate.
+when:
+  - event: pull_request
+    path:
+      include:
+        - 'tools/ecs/**'
+        - 'tools/northtalk/**'
+        - 'packages/mua_world/mix.exs'
+        - 'packages/mua_server/mix.exs'
+        - 'packages/*/package.json'
+        - 'package.json'
+        - '.woodpecker/candidate.yaml'
+  - event: manual
+
+labels:
+  backend: docker
+
+clone:
+  - name: git
+    image: woodpeckerci/plugin-git:2.10.1
+
+steps:
+  - name: candidate
+    image: hero-world-ci:2026-11-06
+    environment:
+      HEX_HOME: /woodpecker-go-cache/${CI_REPO}/hex
+    commands:
+      - git config --global --add safe.directory "$PWD"
+      - bun install --frozen-lockfile
+      - sh tools/elixir/deps.sh
+      - sh tools/ecs/candidate.sh --ref "$${ODGN_ECS_REF:-main}" --disposable
