@@ -16,9 +16,20 @@ import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dir, '../..');
 
-/** The ref a mix.exs pins `north_talk` to, or undefined if it has none */
+/** Elixir source less its `#` comments, keeping a `#` inside a string */
+export const withoutComments = (source: string) =>
+  source.replace(/"(?:\\.|[^"\\])*"|#[^\n]*/g, m =>
+    m.startsWith('#') ? '' : m
+  );
+
+/**
+ * The ref a mix.exs's active `north_talk` dependency pins, or undefined if
+ * it has none: a commented-out one doesn't count
+ */
 export const mixRef = (source: string): string | undefined =>
-  /\{:north_talk,[^}]*?ref:\s*"([0-9a-f]+)"/s.exec(source)?.[1];
+  /\{:north_talk,[^}]*?ref:\s*"([0-9a-f]+)"/s.exec(
+    withoutComments(source)
+  )?.[1];
 
 /** The exact `@northtalk/ts` version a package.json depends on */
 export const tsVersion = (json: string): string | undefined => {

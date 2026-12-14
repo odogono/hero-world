@@ -35,6 +35,13 @@ fi
 
 say() { printf '\n== %s\n' "$*"; }
 
+# It owns the override from here: one enabled already is someone else's
+[ ! -f .odgn-ecs/state.json ] ||
+  { echo 'candidate: an odgn-ecs checkout is enabled already; disable it first' >&2; exit 1; }
+# However it ends, a local run leaves nothing enabled
+[ -n "$disposable" ] ||
+  trap '[ ! -f .odgn-ecs/state.json ] || bun tools/ecs/override.ts disable --force' EXIT
+
 say "enabling and disabling the candidate twice"
 sh tools/ecs/cycle.sh "$checkout"
 
@@ -44,8 +51,6 @@ if [ -n "$disposable" ]; then
   say "deleting the ECS copies, so nothing falls back on them"
   rm -rf packages/ecs packages/ecs-talk packages/ecs-engine packages/arcade \
     packages/odgn_ecs packages/odgn_edl packages/odgn_ecs_talk packages/odgn_ecs_engine
-else
-  trap 'bun tools/ecs/override.ts disable' EXIT
 fi
 bun tools/ecs/override.ts status
 bun run check:northtalk

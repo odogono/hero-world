@@ -15,6 +15,17 @@ test('reads the ref a mix.exs pins', () => {
   expect(mixRef('{:jason, "~> 1.4"}')).toBeUndefined();
 });
 
+test('reads the active pin, never a commented-out one', () => {
+  const active = `{:north_talk, github: "odogono/odgn-talk", ref: "${HEAD}"}`;
+  expect(mixRef(`# {:north_talk, ref: "abcdef"}\n${active}`)).toBe(HEAD);
+  expect(mixRef(`${active} # was ref: "abcdef"`)).toBe(HEAD);
+  expect(
+    mixRef('    # {:north_talk, github: "odogono/odgn-talk", ref: "abcdef"},')
+  ).toBeUndefined();
+  // a # in a string is no comment
+  expect(mixRef(`x = "#{y}"\n${active}`)).toBe(HEAD);
+});
+
 test('reads only an exact @northtalk/ts version', () => {
   expect(tsVersion('{"dependencies":{"@northtalk/ts":"0.7.0"}}')).toBe('0.7.0');
   expect(

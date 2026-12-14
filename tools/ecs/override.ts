@@ -5,7 +5,7 @@
 //
 //   bun tools/ecs/override.ts enable <odgn-ecs checkout>
 //   bun tools/ecs/override.ts status
-//   bun tools/ecs/override.ts disable
+//   bun tools/ecs/override.ts disable [--force]
 //
 // `enable` packs the checkout's three npm packages into .odgn-ecs/packages
 // and installs those tarballs in place of the workspace's copies, which it
@@ -19,6 +19,7 @@ import { spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
   realpathSync,
@@ -26,6 +27,7 @@ import {
   symlinkSync,
   writeFileSync
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dir, '../..');
@@ -50,6 +52,11 @@ type Json = Record<string, unknown>;
 export type Change = {
   after: unknown;
   before: unknown;
+  /**
+   * An object `enable` made to hold others' changes: undone only if it is
+   * empty again, and left quietly if something else was put in it
+   */
+  container?: true;
   file: string;
   path: string[];
 };
@@ -57,7 +64,10 @@ type State = {
   changes: Change[];
   checkout: string;
   commit: string;
+  /** The lockfiles before `enable`, to put back */
   locks: Record<string, string>;
+  /** The lockfiles after `enable`, to tell whether anything changed them since */
+  enabledLocks?: Record<string, string>;
 };
 
 // -- Manifest changes, as data ---------------------------------------------------
@@ -85,7 +95,8 @@ const set = (o: Json, path: string[], value: unknown) => {
 /** Applies `changes` to the manifests, by file */
 export const apply = (manifests: Map<string, Json>, changes: Change[]) => {
   for (const { after, file, path } of changes) {
-    set(manifests.get(file)!, path, after);
+    // a copy, so later edits to the manifest never edit the record
+    set(manifests.get(file)!, path, structuredClone(after));
   }
 };
 
@@ -102,7 +113,7 @@ export const revert = (manifests: Map<string, Json>, changes: Change[]) => {
       JSON.stringify(change.after)
     ) {
       set(manifest, change.path, change.before);
-    } else {
+    } else if (!change.container) {
       kept.push(change);
     }
   }
@@ -129,18 +140,24 @@ export const plan = (
     file: 'package.json',
     path: ['workspaces']
   });
-  const overrides = root.overrides as Json | undefined;
-  changes.push({
-    after: {
-      ...overrides,
-      ...Object.fromEntries(
-        [...tarballs].map(([name, tarball]) => [name, `file:./${tarball}`])
-      )
-    },
-    before: overrides,
-    file: 'package.json',
-    path: ['overrides']
-  });
+  // each override on its own, in an `overrides` made for them if need be
+  if (root.overrides === undefined) {
+    changes.push({
+      after: {},
+      before: undefined,
+      container: true,
+      file: 'package.json',
+      path: ['overrides']
+    });
+  }
+  for (const [name, tarball] of tarballs) {
+    changes.push({
+      after: `file:./${tarball}`,
+      before: get(root, ['overrides', name]),
+      file: 'package.json',
+      path: ['overrides', name]
+    });
+  }
   for (const dir of packageDirs.filter(d => !COPIES.includes(d))) {
     const file = `${dir}/package.json`;
     const manifest = manifests.get(file);
@@ -172,6 +189,18 @@ const sh = (cmd: string[], cwd = ROOT) => {
 };
 const out = (cmd: string[], cwd = ROOT) =>
   spawnSync(cmd[0]!, cmd.slice(1), { cwd, encoding: 'utf8' }).stdout.trim();
+/** A command's output, failing if it does */
+const must = (cmd: string[], cwd = ROOT) => {
+  const r = spawnSync(cmd[0]!, cmd.slice(1), { cwd, encoding: 'utf8' });
+  if (r.status !== 0) {
+    throw new Error(
+      `${cmd.join(' ')} failed in ${relative(ROOT, cwd) || '.'}: ${r.stderr.trim()}`
+    );
+  }
+  return r.stdout;
+};
+const readLocks = () =>
+  Object.fromEntries(LOCKS.map(f => [f, readFileSync(join(ROOT, f), 'utf8')]));
 
 const readJson = (file: string) =>
   JSON.parse(readFileSync(join(ROOT, file), 'utf8')) as Json;
@@ -220,9 +249,7 @@ const enable = (checkoutArg: string | undefined) => {
   );
 
   // the lockfiles as they are, to restore exactly
-  const locks = Object.fromEntries(
-    LOCKS.map(f => [f, readFileSync(join(ROOT, f), 'utf8')])
-  );
+  const locks = readLocks();
 
   rmSync(join(ROOT, DIR), { force: true, recursive: true });
   mkdirSync(join(ROOT, DIR, 'packages'), { recursive: true });
@@ -252,21 +279,45 @@ const enable = (checkoutArg: string | undefined) => {
   const changes = plan(manifests, packageDirs(), tarballs);
   const state: State = { changes, checkout, commit, locks };
   writeFileSync(STATE, `${JSON.stringify(state, null, 2)}\n`);
-  const touched = manifestsFor(changes);
-  apply(touched, changes);
-  for (const [file, value] of touched) {
-    writeJson(file, value);
+  try {
+    const touched = manifestsFor(changes);
+    apply(touched, changes);
+    for (const [file, value] of touched) {
+      writeJson(file, value);
+    }
+    sh(['bun', 'install']);
+    mixDeps();
+    state.enabledLocks = readLocks();
+    writeFileSync(STATE, `${JSON.stringify(state, null, 2)}\n`);
+    report();
+  } catch (error) {
+    // nothing is left half enabled
+    console.error('odgn-ecs: enabling failed; disabling again');
+    disable({ force: true });
+    throw error;
   }
-  sh(['bun', 'install']);
-  mixDeps();
-  report();
 };
 
-const disable = () => {
+const disable = ({ force = false } = {}) => {
   if (!existsSync(STATE)) {
     throw new Error('no checkout is enabled');
   }
   const state = JSON.parse(readFileSync(STATE, 'utf8')) as State;
+  // A lockfile changed since enable, as by `bun add`, would be lost. Stop
+  // before changing anything, with the state kept to try again
+  const changed = force
+    ? []
+    : LOCKS.filter(
+        f =>
+          state.enabledLocks &&
+          readFileSync(join(ROOT, f), 'utf8') !== state.enabledLocks[f]
+      );
+  if (changed.length > 0) {
+    throw new Error(
+      `${changed.join(' and ')} changed since enable, and disable would lose that. ` +
+        'Undo the change and disable, or run `disable --force` to restore the lockfiles from before enable, then make the change again.'
+    );
+  }
   const manifests = manifestsFor(state.changes);
   const kept = revert(manifests, state.changes);
   for (const [file, value] of manifests) {
@@ -311,7 +362,7 @@ const resolvedFrom = (name: string, dir: string) => {
  * such as "Hex package"
  */
 const mixPaths = (dir: string): Record<string, string> => {
-  const text = out(['mix', 'deps'], join(ROOT, dir));
+  const text = must(['mix', 'deps'], join(ROOT, dir));
   const found: Record<string, string> = {};
   for (const [, app, source] of text.matchAll(
     /^\* (odgn_\w+) (?:[^\s(]\S* )?\(([^)]+)\)/gm
@@ -322,6 +373,54 @@ const mixPaths = (dir: string): Record<string, string> => {
       : source!;
   }
   return found;
+};
+
+/** The four libraries, which each Mix project must take from one place */
+const APPS = ['odgn_ecs', 'odgn_edl', 'odgn_ecs_talk', 'odgn_ecs_engine'];
+
+/** The enabled tarballs, unpacked, by package */
+const unpack = () => {
+  const into = mkdtempSync(join(tmpdir(), 'odgn-ecs-tarballs-'));
+  const found = new Map<string, string>();
+  for (const file of readdirSync(join(ROOT, DIR, 'packages'))) {
+    const name = PACKAGES.find(
+      n => file.replace(/-\d+\.\d+\.\d+.*\.tgz$/, '') === n
+    );
+    if (name) {
+      mkdirSync(join(into, name));
+      must([
+        'tar',
+        '-xzf',
+        join(ROOT, DIR, 'packages', file),
+        '-C',
+        join(into, name)
+      ]);
+      found.set(name, join(into, name, 'package'));
+    }
+  }
+  return found;
+};
+
+/** Every file under `dir`, relative to it, less what an install adds */
+const filesIn = (dir: string, under = ''): string[] =>
+  readdirSync(join(dir, under), { withFileTypes: true }).flatMap(e =>
+    e.name === 'node_modules' || (under === '' && e.name === '.bun-tag')
+      ? []
+      : e.isDirectory()
+        ? filesIn(dir, join(under, e.name))
+        : [join(under, e.name)]
+  );
+
+/** Whether `installed` holds exactly the tarball's files */
+const sameFiles = (tarball: string, installed: string) => {
+  const want = filesIn(tarball).sort();
+  const have = filesIn(installed).sort();
+  return (
+    JSON.stringify(want) === JSON.stringify(have) &&
+    want.every(f =>
+      readFileSync(join(tarball, f)).equals(readFileSync(join(installed, f)))
+    )
+  );
 };
 
 /**
@@ -351,19 +450,33 @@ const report = () => {
     );
     wrong += ok ? 0 : 1;
   };
+  const unpacked = enabled ? unpack() : undefined;
   for (const dir of packageDirs().filter(d => !COPIES.includes(d))) {
     const deps = { ...(readJson(`${dir}/package.json`).dependencies as Json) };
     for (const name of PACKAGES.filter(n => n in deps)) {
       const to = resolvedFrom(name, dir);
       const fromCopy = COPIES.some(c => to === c || to?.startsWith(`${c}/`));
-      line(dir, name, to, to !== undefined && (enabled ? !fromCopy : fromCopy));
+      // enabled, it must be the very tarball: every file the same
+      const ok =
+        to !== undefined &&
+        (enabled ? sameFiles(unpacked!.get(name)!, join(ROOT, to)) : fromCopy);
+      line(dir, name, to, ok);
     }
   }
   for (const dir of MIX) {
-    for (const [app, to] of Object.entries(mixPaths(dir))) {
+    const paths = mixPaths(dir);
+    for (const app of APPS) {
+      const to = paths[app];
       const inCheckout =
-        elixir !== undefined && join(ROOT, to).startsWith(elixir);
-      line(dir, app, to, enabled ? inCheckout : to.startsWith('packages/'));
+        to !== undefined &&
+        elixir !== undefined &&
+        join(ROOT, to).startsWith(`${elixir}/`);
+      line(
+        dir,
+        app,
+        to,
+        enabled ? inCheckout : to?.startsWith('packages/') === true
+      );
     }
   }
   if (wrong > 0) {
@@ -377,7 +490,7 @@ if (import.meta.main) {
     if (command === 'enable') {
       enable(arg);
     } else if (command === 'disable') {
-      disable();
+      disable({ force: arg === '--force' });
     } else if (command === 'status') {
       report();
     } else {

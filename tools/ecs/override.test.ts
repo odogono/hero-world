@@ -109,3 +109,32 @@ test('disable keeps edits made while enabled, and reports a value it would undo'
     workspaces: ['packages/*']
   });
 });
+
+test('disable takes out only its own overrides, keeping one added meanwhile', () => {
+  for (const before of [undefined, { left: '1.0.0' }]) {
+    const m = manifests();
+    if (before) {
+      m.get('package.json')!.overrides = { ...before };
+    }
+    // as state.json holds them
+    const changes = JSON.parse(
+      JSON.stringify(plan(m, DIRS, TARBALLS))
+    ) as ReturnType<typeof plan>;
+    apply(m, changes);
+    (m.get('package.json')!.overrides as Json)['added'] = '2.0.0';
+
+    expect(revert(m, changes)).toEqual([]);
+    expect(m.get('package.json')!.overrides).toEqual({
+      ...before,
+      added: '2.0.0'
+    });
+  }
+});
+
+test("disable removes the overrides it made, once they're empty", () => {
+  const m = manifests();
+  const changes = plan(m, DIRS, TARBALLS);
+  apply(m, changes);
+  revert(m, changes);
+  expect('overrides' in m.get('package.json')!).toBe(false);
+});
