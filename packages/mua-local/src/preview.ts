@@ -3,8 +3,9 @@ import {
   startMuaWorld,
   type MuaWorld
 } from 'mua-world';
-import type { CreateDatabaseOptions } from 'odgn-ecs/db';
-import { migrateEDL, type MigrationPlan } from 'odgn-ecs/edl';
+
+import type { CreateDatabaseOptions } from '@odgn/ecs/db';
+import { migrateEDL, type MigrationPlan } from '@odgn/ecs/edl';
 import {
   components,
   createEntity,
@@ -17,8 +18,8 @@ import {
   type Data,
   type Eid,
   type Store
-} from 'odgn-ecs/store';
-import { createWorld } from 'odgn-ecs/world';
+} from '@odgn/ecs/store';
+import { createWorld } from '@odgn/ecs/world';
 
 import { EDL_PATH, SCRIPTS_DIR, reader, type WorldFiles } from './files';
 import { openMirror, type MirrorSnapshot } from './mirror';

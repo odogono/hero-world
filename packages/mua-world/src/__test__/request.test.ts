@@ -1,14 +1,14 @@
 // Asking a Service Script inside a Step, adapted from packages/mua_world/
 // test/request_test.exs.
 import { describe, expect, test } from 'bun:test';
-import { createEngine, type Step } from 'odgn-ecs-engine';
-import { createEcsTalk, toValue, type Outcome } from 'odgn-ecs-talk';
-import { defineComponent, s } from 'odgn-ecs/component';
-import { DatabaseType } from 'odgn-ecs/db';
-import { createEntity, get, put, query } from 'odgn-ecs/store';
-import { createWorld } from 'odgn-ecs/world';
 
 import type { Value } from '@northtalk/ts';
+import { createEngine, type Step } from '@odgn/ecs-engine';
+import { createEcsTalk, toValue, type Outcome } from '@odgn/ecs-talk';
+import { defineComponent, s } from '@odgn/ecs/component';
+import { DatabaseType } from '@odgn/ecs/db';
+import { createEntity, get, put, query } from '@odgn/ecs/store';
+import { createWorld } from '@odgn/ecs/world';
 
 import { ask, replyOf } from '../host/request';
 

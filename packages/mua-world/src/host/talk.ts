@@ -1,6 +1,3 @@
-import { elements, fromScript, type EcsTalk } from 'odgn-ecs-talk';
-import { get, query, type Eid, type Store } from 'odgn-ecs/store';
-
 import {
   bool,
   defineCapability,
@@ -13,6 +10,8 @@ import {
   type Call,
   type Value
 } from '@northtalk/ts';
+import { elements, fromScript, type EcsTalk } from '@odgn/ecs-talk';
+import { get, query, type Eid, type Store } from '@odgn/ecs/store';
 
 import { inReach } from '../commands/scope';
 import type { Arg, Context } from './dispatch';

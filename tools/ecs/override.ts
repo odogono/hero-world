@@ -35,7 +35,9 @@ export const DIR = '.odgn-ecs';
 const STATE = join(ROOT, DIR, 'state.json');
 
 /** The npm packages odgn-ecs publishes */
-export const PACKAGES = ['odgn-ecs', 'odgn-ecs-talk', 'odgn-ecs-engine'];
+export const PACKAGES = ['@odgn/ecs', '@odgn/ecs-talk', '@odgn/ecs-engine'];
+/** The file a package is packed in: `@odgn/ecs` 0.1.0 is odgn-ecs-0.1.0.tgz */
+const packedAs = (name: string) => name.replace(/^@/, '').replace('/', '-');
 /** The workspace's own copies, which the checkout replaces */
 export const COPIES = [
   'packages/ecs',
@@ -183,12 +185,11 @@ export const plan = (
  * Whether Mua names its ECS as the workspace's copies, rather than as
  * odgn-ecs's releases from the registries, once it has switched
  */
-const namesCopies = () =>
-  String(
-    (readJson('packages/mua-world/package.json').dependencies as Json)[
-      'odgn-ecs'
-    ]
-  ).startsWith('workspace:');
+const namesCopies = () => {
+  const deps = readJson('packages/mua-world/package.json').dependencies as Json;
+  // the copies are named odgn-ecs; the releases @odgn/ecs
+  return String(deps['@odgn/ecs'] ?? deps['odgn-ecs']).startsWith('workspace:');
+};
 
 // -- Doing it ------------------------------------------------------------------------
 
@@ -271,7 +272,7 @@ const enable = (checkoutArg: string | undefined) => {
   const tarballs = new Map(
     PACKAGES.map(name => {
       const file = tgz.find(
-        f => f.replace(/-\d+\.\d+\.\d+.*\.tgz$/, '') === name
+        f => f.replace(/-\d+\.\d+\.\d+.*\.tgz$/, '') === packedAs(name)
       );
       if (!file) {
         throw new Error(`the checkout packed no ${name}`);
@@ -412,10 +413,10 @@ const unpack = () => {
   const found = new Map<string, string>();
   for (const file of readdirSync(join(ROOT, DIR, 'packages'))) {
     const name = PACKAGES.find(
-      n => file.replace(/-\d+\.\d+\.\d+.*\.tgz$/, '') === n
+      n => file.replace(/-\d+\.\d+\.\d+.*\.tgz$/, '') === packedAs(n)
     );
     if (name) {
-      mkdirSync(join(into, name));
+      mkdirSync(join(into, name), { recursive: true });
       must([
         'tar',
         '-xzf',

@@ -6,7 +6,7 @@ import {
   query,
   type Eid,
   type Store
-} from 'odgn-ecs/store';
+} from '@odgn/ecs/store';
 
 import { directions, fromWorld, opposite } from './commands/verbs';
 

@@ -1,6 +1,6 @@
-import { ensureTables, takeWaiting } from 'odgn-ecs-engine';
-import { elements } from 'odgn-ecs-talk';
-import { get, type Eid, type Store } from 'odgn-ecs/store';
+import { ensureTables, takeWaiting } from '@odgn/ecs-engine';
+import { elements } from '@odgn/ecs-talk';
+import { get, type Eid, type Store } from '@odgn/ecs/store';
 
 /**
  * mua's own tables, beside the ECS's and the engine's, as

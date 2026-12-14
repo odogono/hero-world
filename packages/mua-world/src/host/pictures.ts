@@ -1,4 +1,4 @@
-import { get, query, type Eid, type Store } from 'odgn-ecs/store';
+import { get, query, type Eid, type Store } from '@odgn/ecs/store';
 
 import type { Picture } from './tables';
 

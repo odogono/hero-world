@@ -1,3 +1,4 @@
+import type { Limits, Value } from '@northtalk/ts';
 import {
   createEngine,
   instantUs,
@@ -5,13 +6,13 @@ import {
   timerCapability,
   type Step,
   type Timer
-} from 'odgn-ecs-engine';
+} from '@odgn/ecs-engine';
 import {
   createEcsTalk,
   fromScript,
   toValue,
   type Outcome
-} from 'odgn-ecs-talk';
+} from '@odgn/ecs-talk';
 import {
   armSystems,
   exists,
@@ -24,11 +25,9 @@ import {
   type Eid,
   type Store,
   type System
-} from 'odgn-ecs/store';
-import type { Components } from 'odgn-ecs/types';
-import type { World } from 'odgn-ecs/world';
-
-import type { Limits, Value } from '@northtalk/ts';
+} from '@odgn/ecs/store';
+import type { Components } from '@odgn/ecs/types';
+import type { World } from '@odgn/ecs/world';
 
 import type { BoundCommand } from '../commands/bind';
 import { location } from '../commands/scope';

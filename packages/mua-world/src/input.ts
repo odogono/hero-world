@@ -1,4 +1,4 @@
-import { get, type Data, type Eid, type Store } from 'odgn-ecs/store';
+import { get, type Data, type Eid, type Store } from '@odgn/ecs/store';
 
 import {
   bind,

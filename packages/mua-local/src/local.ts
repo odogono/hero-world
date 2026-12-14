@@ -7,14 +7,15 @@ import {
   type PictureUrls,
   type Told
 } from 'mua-world';
+
 import {
   isSqliteFile,
   replaceDatabase,
   type CreateDatabaseOptions
-} from 'odgn-ecs/db';
-import { isEDLBuilt, isEDLChanged, migrateEDL } from 'odgn-ecs/edl';
-import { get, put, type Eid } from 'odgn-ecs/store';
-import { createWorld } from 'odgn-ecs/world';
+} from '@odgn/ecs/db';
+import { isEDLBuilt, isEDLChanged, migrateEDL } from '@odgn/ecs/edl';
+import { get, put, type Eid } from '@odgn/ecs/store';
+import { createWorld } from '@odgn/ecs/world';
 
 import { EDL_PATH, SCRIPTS_DIR, reader, type WorldFiles } from './files';
 import {

@@ -5,8 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
-import { DatabaseType } from 'odgn-ecs/db';
-import { get, remove } from 'odgn-ecs/store';
+
+import { DatabaseType } from '@odgn/ecs/db';
+import { get, remove } from '@odgn/ecs/store';
 
 import { worldFiles } from '../../scripts/files';
 import { openLocalWorld } from '../local';

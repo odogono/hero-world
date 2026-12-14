@@ -1,5 +1,6 @@
 import { components, type MirrorRow, type MirrorSnapshot } from 'mua-world';
-import type { CreateDatabaseOptions } from 'odgn-ecs/db';
+
+import type { CreateDatabaseOptions } from '@odgn/ecs/db';
 import {
   components as componentsOf,
   putMany,
@@ -7,8 +8,8 @@ import {
   remove,
   type Eid,
   type Store
-} from 'odgn-ecs/store';
-import { createWorld } from 'odgn-ecs/world';
+} from '@odgn/ecs/store';
+import { createWorld } from '@odgn/ecs/world';
 
 /** The server's `mirror` message, as both Hosts give it (#291) */
 export type { MirrorRow, MirrorSnapshot };

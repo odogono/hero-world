@@ -3,7 +3,8 @@
 // build_test.exs, edit_test.exs, store_test.exs and destroy_test.exs.
 // Whether each may be done is the build Service Script's.
 import { describe, expect, test } from 'bun:test';
-import { exists, get, put, query } from 'odgn-ecs/store';
+
+import { exists, get, put, query } from '@odgn/ecs/store';
 
 import { MuaWorldError, type MuaWorld } from '../index';
 import { join_, start, where } from './mua';
