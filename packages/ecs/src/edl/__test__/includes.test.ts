@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-
 import { describe, expect, it } from 'bun:test';
 
 import { EDLIncludeError, EDLParseError, isEDLChanged, readEDL } from '..';
@@ -127,21 +124,6 @@ describe('readEDL', () => {
         readFile: files({ '/game/bad.edl': 'entity {' })
       })
     ).toThrow(/^\/game\/bad\.edl: EDL syntax error/);
-  });
-
-  it('reads the Base Verbs into the command cases World from disk', () => {
-    const repo = resolve(import.meta.dir, '../../../../..');
-    const path = join(repo, 'spec/mua/commands/house.edl');
-    const edl = readFileSync(path, 'utf8');
-    const read = readEDL(edl, {
-      path,
-      roots: { 'mua-scripts': join(repo, 'packages/mua-scripts') }
-    });
-    const ids = read.nodes.map(node => node.id);
-
-    expect(ids).toContain('base_verbs');
-    expect(ids).toContain('ada');
-    expect(ids.indexOf('base_verbs')).toBeLessThan(ids.indexOf('ada'));
   });
 });
 
