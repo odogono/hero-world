@@ -194,7 +194,7 @@ const must = (cmd: string[], cwd = ROOT) => {
   const r = spawnSync(cmd[0]!, cmd.slice(1), { cwd, encoding: 'utf8' });
   if (r.status !== 0) {
     throw new Error(
-      `${cmd.join(' ')} failed in ${relative(ROOT, cwd) || '.'}: ${r.stderr.trim()}`
+      `${cmd.join(' ')} failed in ${relative(ROOT, cwd) || '.'}: ${(r.stderr || String(r.error ?? `exit ${r.status}`)).trim()}`
     );
   }
   return r.stdout;
