@@ -27,9 +27,6 @@
     "noPropertyAccessFromIndexSignature": false,
     // Path mapping for workspace packages
     "paths": {
-      "odgn-ecs/*": [
-        "./packages/ecs/src/*"
-      ],
       "odgn-helpers/*": [
         "./packages/helpers/src/*"
       ]

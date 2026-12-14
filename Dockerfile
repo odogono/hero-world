@@ -1,9 +1,15 @@
 # The invite-only alpha: mua_server, its World and the browser client, as one
 # image (#130). It lives at the repository root because the build needs
-# several packages: the client, mua_server and the Elixir libraries it uses
-# by path.
+# several packages: the client, mua_world and mua_server.
 #
-#   docker build -t mua .
+# The ECS libraries come from odgn-ecs. Until its first release is published,
+# the build needs a candidate staged in .odgn-ecs: build from a disposable
+# context that tools/ecs/docker-context.sh makes with one enabled
+# (docs/agents/ecs-candidate.md):
+#
+#   bun tools/ecs/override.ts enable <odgn-ecs checkout>
+#   sh tools/ecs/docker-context.sh /tmp/mua-context
+#   docker build -t mua /tmp/mua-context
 #   docker run -p 4000:4000 -v mua-data:/data --env-file mua.env mua
 #
 # Bun builds the client and Mix builds the release; the image that runs
@@ -14,6 +20,8 @@ FROM oven/bun:1.4.4 AS client
 WORKDIR /src
 COPY package.json bun.lock ./
 COPY packages ./packages
+# the candidate's npm packages, which the staged manifests name
+COPY .odgn-ecs/packages ./.odgn-ecs/packages
 # The whole workspace: the client bundles mua-local's Worker, which pulls in
 # other packages' dependencies, and this stage's node_modules are not shipped.
 # --ignore-scripts skips the root's git hook setup, which needs git.
@@ -25,10 +33,9 @@ FROM elixir:1.20-otp-28 AS release
 ENV MIX_ENV=prod
 WORKDIR /src
 RUN mix local.hex --force && mix local.rebar --force
-COPY packages/odgn_ecs ./packages/odgn_ecs
-COPY packages/odgn_edl ./packages/odgn_edl
-COPY packages/odgn_ecs_talk ./packages/odgn_ecs_talk
-COPY packages/odgn_ecs_engine ./packages/odgn_ecs_engine
+# the candidate's Elixir libraries, which mua_world and mua_server take from
+# .odgn-ecs/elixir while it is there
+COPY .odgn-ecs/elixir ./.odgn-ecs/elixir
 COPY packages/mua_world ./packages/mua_world
 COPY packages/mua_server ./packages/mua_server
 COPY --from=client /src/packages/mua_server/priv/static ./packages/mua_server/priv/static

@@ -21,7 +21,7 @@
   "dependencies": {
     "@sqlite.org/sqlite-wasm": "^3.54.1-build1",
     "mua-world": "workspace:*",
-    "odgn-ecs": "workspace:*"
+    "odgn-ecs": "0.1.0"
   },
   "devDependencies": {
     "playwright": "^1.64.1"

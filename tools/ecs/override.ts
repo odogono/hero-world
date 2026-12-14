@@ -179,6 +179,17 @@ export const plan = (
   return changes;
 };
 
+/**
+ * Whether Mua names its ECS as the workspace's copies, rather than as
+ * odgn-ecs's releases from the registries, once it has switched
+ */
+const namesCopies = () =>
+  String(
+    (readJson('packages/mua-world/package.json').dependencies as Json)[
+      'odgn-ecs'
+    ]
+  ).startsWith('workspace:');
+
 // -- Doing it ------------------------------------------------------------------------
 
 const sh = (cmd: string[], cwd = ROOT) => {
@@ -332,9 +343,26 @@ const disable = ({ force = false } = {}) => {
     writeFileSync(join(ROOT, file), text);
   }
   rmSync(join(ROOT, DIR), { force: true, recursive: true });
-  sh(['bun', 'install', '--frozen-lockfile']);
-  mixDeps();
-  console.log('odgn-ecs: disabled; the workspace uses its own copies again');
+  try {
+    sh(['bun', 'install', '--frozen-lockfile']);
+    mixDeps();
+  } catch (error) {
+    // Once Mua names odgn-ecs's releases, they can't be installed until
+    // they are published; the tracked files are back as they were either way
+    if (namesCopies()) {
+      throw error;
+    }
+    console.error(
+      "odgn-ecs: disabled, but odgn-ecs's releases couldn't be installed. " +
+        'Until they are published, enable a candidate to work on this branch.'
+    );
+    return;
+  }
+  console.log(
+    namesCopies()
+      ? 'odgn-ecs: disabled; the workspace uses its own copies again'
+      : "odgn-ecs: disabled; Hero World uses odgn-ecs's releases again"
+  );
   if (kept.length > 0) {
     process.exitCode = 1;
   }
@@ -433,10 +461,15 @@ const report = () => {
     ? (JSON.parse(readFileSync(STATE, 'utf8')) as State)
     : undefined;
   const elixir = enabled ? realpathSync(join(ROOT, DIR, 'elixir')) : undefined;
+  // Mua names its ECS as workspace copies, or as releases from the
+  // registries once it has switched to odgn-ecs
+  const copies = namesCopies();
   console.log(
     enabled
       ? `odgn-ecs: the checkout ${state!.checkout} at ${state!.commit}`
-      : "odgn-ecs: the workspace's own copies"
+      : copies
+        ? "odgn-ecs: the workspace's own copies"
+        : "odgn-ecs: odgn-ecs's releases"
   );
   let wrong = 0;
   const line = (
@@ -459,7 +492,11 @@ const report = () => {
       // enabled, it must be the very tarball: every file the same
       const ok =
         to !== undefined &&
-        (enabled ? sameFiles(unpacked!.get(name)!, join(ROOT, to)) : fromCopy);
+        (enabled
+          ? sameFiles(unpacked!.get(name)!, join(ROOT, to))
+          : copies
+            ? fromCopy
+            : to.startsWith('node_modules/') && !to.includes(DIR));
       line(dir, name, to, ok);
     }
   }
@@ -475,7 +512,11 @@ const report = () => {
         dir,
         app,
         to,
-        enabled ? inCheckout : to?.startsWith('packages/') === true
+        enabled
+          ? inCheckout
+          : copies
+            ? to?.startsWith('packages/odgn_') === true
+            : to?.startsWith(`${dir}/deps/`) === true
       );
     }
   }
