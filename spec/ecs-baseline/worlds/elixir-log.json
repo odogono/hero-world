@@ -1,4 +1,93 @@
 {
+  "migration": {
+    "atoms": {
+      "added": [
+        "heavy"
+      ],
+      "changed": [],
+      "removed": []
+    },
+    "created": [
+      "garden"
+    ],
+    "gone": [
+      {
+        "eid": 9,
+        "name": "old_bench"
+      }
+    ],
+    "kept": [
+      {
+        "components": [
+          "door"
+        ],
+        "eid": 4,
+        "name": "gate"
+      },
+      {
+        "components": [
+          "stats"
+        ],
+        "eid": 5,
+        "name": "key"
+      },
+      {
+        "components": [
+          "stats"
+        ],
+        "eid": 6,
+        "name": "guard"
+      }
+    ],
+    "missing": [
+      {
+        "eid": 8,
+        "name": "sign"
+      }
+    ],
+    "pruned": false,
+    "renamed": [],
+    "updated": [
+      {
+        "added": [],
+        "changed": [
+          "described"
+        ],
+        "eid": 3,
+        "lineage": null,
+        "name": "tower",
+        "removed": []
+      },
+      {
+        "added": [],
+        "changed": [
+          "location"
+        ],
+        "eid": 4,
+        "lineage": {
+          "from": [
+            "portal"
+          ],
+          "to": [
+            "portal",
+            "heavy"
+          ]
+        },
+        "name": "gate",
+        "removed": []
+      },
+      {
+        "added": [],
+        "changed": [
+          "described"
+        ],
+        "eid": 7,
+        "lineage": null,
+        "name": "shadow",
+        "removed": []
+      }
+    ]
+  },
   "names": {
     "gate": 4,
     "guard": 6,
@@ -13,13 +102,11 @@
   "player": 10,
   "steps": [
     {
+      "changes": [],
       "ok": true,
-      "world_time": 1500,
-      "changes": []
+      "world_time": 1500
     },
     {
-      "ok": true,
-      "world_time": 2500,
       "changes": [
         [
           5,
@@ -44,101 +131,14 @@
             "tags": null
           }
         ]
-      ]
+      ],
+      "ok": true,
+      "world_time": 2500
     },
     {
+      "changes": [],
       "ok": true,
-      "world_time": 3000,
-      "changes": []
+      "world_time": 3000
     }
-  ],
-  "migration": {
-    "missing": [
-      {
-        "name": "sign",
-        "eid": 8
-      }
-    ],
-    "atoms": {
-      "removed": [],
-      "added": [
-        "heavy"
-      ],
-      "changed": []
-    },
-    "created": [
-      "garden"
-    ],
-    "gone": [
-      {
-        "name": "old_bench",
-        "eid": 9
-      }
-    ],
-    "kept": [
-      {
-        "name": "gate",
-        "components": [
-          "door"
-        ],
-        "eid": 4
-      },
-      {
-        "name": "key",
-        "components": [
-          "stats"
-        ],
-        "eid": 5
-      },
-      {
-        "name": "guard",
-        "components": [
-          "stats"
-        ],
-        "eid": 6
-      }
-    ],
-    "pruned": false,
-    "renamed": [],
-    "updated": [
-      {
-        "name": "tower",
-        "removed": [],
-        "added": [],
-        "changed": [
-          "described"
-        ],
-        "eid": 3,
-        "lineage": null
-      },
-      {
-        "name": "gate",
-        "removed": [],
-        "added": [],
-        "changed": [
-          "location"
-        ],
-        "eid": 4,
-        "lineage": {
-          "to": [
-            "portal",
-            "heavy"
-          ],
-          "from": [
-            "portal"
-          ]
-        }
-      },
-      {
-        "name": "shadow",
-        "removed": [],
-        "added": [],
-        "changed": [
-          "described"
-        ],
-        "eid": 7,
-        "lineage": null
-      }
-    ]
-  }
+  ]
 }

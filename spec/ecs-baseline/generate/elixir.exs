@@ -140,6 +140,14 @@ defmodule Baseline do
     Map.from_struct(plan)
   end
 
+  # Atom keys order by when the VM made each atom, which can differ from one
+  # run to the next; string keys order by their text
+  def string_keys(%{} = map) when not is_struct(map),
+    do: Map.new(map, fn {k, v} -> {to_string(k), string_keys(v)} end)
+
+  def string_keys(list) when is_list(list), do: Enum.map(list, &string_keys/1)
+  def string_keys(other), do: other
+
   defp deleted_eid(world, name) do
     [[eid]] =
       OdgnEcs.SQL.all!(world.conn, "SELECT eid FROM edl_deleted_name WHERE name = ?1", [name])
@@ -185,7 +193,7 @@ end
 
 File.write!(
   Path.join(out, "elixir-log.json"),
-  Jason.encode!(Map.put(log, :migration, plan), pretty: true) <> "\n"
+  Jason.encode!(Baseline.string_keys(Map.put(log, :migration, plan)), pretty: true) <> "\n"
 )
 
 IO.puts("wrote the Elixir baseline Worlds into #{out}")
