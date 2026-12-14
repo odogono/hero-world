@@ -13,7 +13,7 @@ The record of Hero World tested against odgn-ecs's 0.1.0 candidate before it was
 
 ## Evidence
 
-Run first against `d365f8d`, with the unscoped names, then again in full against `9887359`, with the `@odgn` names. Both gave the results below.
+The checks below first ran against `d365f8d`, with the unscoped names. Against `9887359`, with the `@odgn` names, everything was run again except the `woodpecker-cli exec` runs: `bun run check` with Mix, both browser suites, the image, the server takeover, restart and restore, and the two cycles. The results were the same. CI runs the pipelines again once odgn-ecs#17 is on `main`, which `ci-stage.sh` clones by default.
 
 All of this was run with the old ECS copies out of the workspace, and in CI with them deleted.
 
