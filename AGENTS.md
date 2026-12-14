@@ -7,10 +7,7 @@ Game libraries and the games built on them: Elixir (Mix) packages, and a Bun wor
 - `packages/mua_world`: the mua text adventure's World, in Elixir: gameplay, NorthTalk Scripts and the EDL content. See `packages/mua_world/AGENTS.md`.
 - `packages/mua_server`: the Phoenix server a browser plays through. See `packages/mua_server/AGENTS.md`.
 - `packages/mua_client`: the Preact browser client, and the `bun run load` load test.
-- `packages/odgn_ecs`, `packages/odgn_edl`, `packages/odgn_ecs_talk`: the Elixir ECS, EDL loader and NorthTalk Host Adapter that `mua_world` is built on.
-- `packages/ecs` (`odgn-ecs`): the TypeScript ECS, kept at parity with the Elixir libraries for the browser (ADR 0019). See `packages/ecs/AGENTS.md`.
-- `packages/ecs-talk` (`odgn-ecs-talk`): the TypeScript twin of `odgn_ecs_talk`, on `@northtalk/ts` published from the commit every `mix.exs` pins (`bun run check:northtalk`, ADR 0021).
-- `packages/ecs-engine`: the TypeScript twin of `odgn_ecs_engine` (ADR 0021). Both run the Step cases in `spec/ecs/steps/`.
+- **The ECS libraries** (`odgn-ecs`, `odgn-ecs-talk`, `odgn-ecs-engine` on npm; `odgn_ecs`, `odgn_edl`, `odgn_ecs_talk`, `odgn_ecs_engine` in Mix) come from [odogono/odgn-ecs](https://github.com/odogono/odgn-ecs), pinned at 0.1.0. Until that is published, work here with a candidate enabled ([docs/agents/ecs-candidate.md](docs/agents/ecs-candidate.md)). The old copies under `packages/` are no longer used, and go in the cutover (#341).
 - `packages/mua-local`: a Local World: the main World in a Web Worker with sqlite-wasm in OPFS, for offline play (ADR 0023).
 - `packages/helpers` (`odgn-helpers`): logging, strings, `trycatch`.
 - `tools/`: commit, changelog and typecheck scripts.
@@ -36,7 +33,6 @@ Game libraries and the games built on them: Elixir (Mix) packages, and a Bun wor
 - Files: `kebab-case.ts` for modules, `PascalCase.tsx` for React components.
 - For a lightweight Result, use `trycatch` from `odgn-helpers/try-catch`, which returns `[data, error]`.
 - Tests sit in `src/**/__test__/*.test.ts(x)` and use `bun:test`.
-- ECS changes and flush: `packages/ecs/docs/api.md`.
+- ECS changes and flush: odgn-ecs's [`impl/ts/ecs/docs/api.md`](https://github.com/odogono/odgn-ecs/blob/main/impl/ts/ecs/docs/api.md).
 - Keep a change to one package when you can.
 
-The ECS libraries are moving to odogono/odgn-ecs. To run Hero World against an odgn-ecs checkout, see [docs/agents/ecs-candidate.md](docs/agents/ecs-candidate.md).
