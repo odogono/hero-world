@@ -9,7 +9,7 @@ Game libraries and the games built on them: Elixir (Mix) packages, and a Bun wor
 - `packages/mua_client`: the Preact browser client, and the `bun run load` load test.
 - `packages/odgn_ecs`, `packages/odgn_edl`, `packages/odgn_ecs_talk`: the Elixir ECS, EDL loader and NorthTalk Host Adapter that `mua_world` is built on.
 - `packages/ecs` (`odgn-ecs`): the TypeScript ECS, kept at parity with the Elixir libraries for the browser (ADR 0019). See `packages/ecs/AGENTS.md`.
-- `packages/ecs-talk`: the TypeScript twin of `odgn_ecs_talk`, on `@northtalk/ts` published from the commit every `mix.exs` pins (`bun run check:northtalk`, ADR 0021).
+- `packages/ecs-talk` (`odgn-ecs-talk`): the TypeScript twin of `odgn_ecs_talk`, on `@northtalk/ts` published from the commit every `mix.exs` pins (`bun run check:northtalk`, ADR 0021).
 - `packages/ecs-engine`: the TypeScript twin of `odgn_ecs_engine` (ADR 0021). Both run the Step cases in `spec/ecs/steps/`.
 - `packages/mua-local`: a Local World: the main World in a Web Worker with sqlite-wasm in OPFS, for offline play (ADR 0023).
 - `packages/helpers` (`odgn-helpers`): logging, strings, `trycatch`.
@@ -38,3 +38,5 @@ Game libraries and the games built on them: Elixir (Mix) packages, and a Bun wor
 - Tests sit in `src/**/__test__/*.test.ts(x)` and use `bun:test`.
 - ECS changes and flush: `packages/ecs/docs/api.md`.
 - Keep a change to one package when you can.
+
+The ECS libraries are moving to odogono/odgn-ecs. To run Hero World against an odgn-ecs checkout, see [docs/agents/ecs-candidate.md](docs/agents/ecs-candidate.md).
