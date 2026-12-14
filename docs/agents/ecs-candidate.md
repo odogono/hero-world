@@ -24,7 +24,7 @@ The checkout needs its dependencies installed (`bun install`, or `bun run setup`
   - No tracked file changes for Mix, and `mix.lock` doesn't either.
 - **Records:** every manifest value it changes, and the lockfiles as they were, go in `.odgn-ecs/state.json`.
 
-`.odgn-ecs` is ignored, and nothing `enable` writes into a tracked file names a path outside the repository. While a checkout is enabled, the `pre-commit` and `pre-push` hooks refuse to run, so its manifests can't be committed.
+`.odgn-ecs` is ignored, and nothing `enable` writes into a tracked file names a path outside the repository. While a checkout is enabled, the `pre-commit` hook refuses to commit, so its manifests can't be committed. `pre-push` runs `bun run check` against whatever is installed, which before the release must be a candidate.
 
 ## What `disable` does
 
