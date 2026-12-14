@@ -14,8 +14,8 @@
   },
   "dependencies": {
     "@northtalk/ts": "0.7.0",
-    "ecs-engine": "workspace:*",
-    "ecs-talk": "workspace:*",
+    "odgn-ecs-engine": "workspace:*",
+    "odgn-ecs-talk": "workspace:*",
     "odgn-ecs": "workspace:*"
   },
   "peerDependencies": {

@@ -10,7 +10,7 @@ In a new worktree, run `bun run setup` first: `bun install`, then `mix deps.get`
 
 ## NorthTalk pins
 
-`bun run check:northtalk` ([`tools/northtalk/pins.ts`](../../tools/northtalk/pins.ts)) checks that `ecs-talk`'s `@northtalk/ts` version was published from the odgn-talk commit every `mix.exs` pins (ADR 0021). It asks the npm registry, so CI runs it after `check`, not the `pre-push` hook. To move NorthTalk, pick a `@northtalk/ts` release, then set each `north_talk` ref to its `gitHead` (`npm view @northtalk/ts@<version> gitHead`).
+`bun run check:northtalk` ([`tools/northtalk/pins.ts`](../../tools/northtalk/pins.ts)) checks one NorthTalk pairing (ADR 0021). Every `@northtalk/ts` dependency names one exact release, and every `north_talk` ref is the commit that release was published from. It checks Mua's own manifests (`mua-world`, `mua_world`, `mua_server`) and the ECS copies in `packages/`. While a candidate odgn-ecs is enabled ([ecs-candidate.md](ecs-candidate.md)), it checks that candidate's adapter and engine too. A missing pin, a mismatch, or nothing to check fails. It asks the npm registry, so CI runs it after `check`, not the `pre-push` hook. To move NorthTalk, pick a `@northtalk/ts` release, then set each `north_talk` ref to its `gitHead` (`npm view @northtalk/ts@<version> gitHead`).
 
 ## Woodpecker CI
 

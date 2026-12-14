@@ -1,5 +1,5 @@
 {
-  "name": "ecs-engine",
+  "name": "odgn-ecs-engine",
   "type": "module",
   "private": true,
   "exports": {
@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@northtalk/ts": "0.7.0",
-    "ecs-talk": "workspace:*",
+    "odgn-ecs-talk": "workspace:*",
     "odgn-ecs": "workspace:*"
   },
   "peerDependencies": {

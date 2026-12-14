@@ -24,9 +24,10 @@ defmodule MuaServer.MixProject do
   defp deps do
     [
       {:mua_world, path: "../mua_world"},
-      {:odgn_ecs, path: "../odgn_ecs"},
-      {:odgn_edl, path: "../odgn_edl"},
-      {:odgn_ecs_talk, path: "../odgn_ecs_talk"},
+      ecs(:odgn_ecs),
+      ecs(:odgn_edl),
+      ecs(:odgn_ecs_talk),
+      ecs(:odgn_ecs_engine),
       {:north_talk,
        github: "odogono/odgn-talk",
        sparse: "impl/elixir",
@@ -37,5 +38,18 @@ defmodule MuaServer.MixProject do
       {:assent, "~> 0.3"},
       {:req, "~> 0.5"}
     ]
+  end
+
+  # The ECS libraries: Hero World's own copies, or, while
+  # `bun tools/ecs/override.ts enable` has linked an odgn-ecs checkout at
+  # .odgn-ecs/elixir, that checkout's. They override the libraries' own
+  # declarations of each other, which name their releases
+  # (docs/agents/ecs-candidate.md).
+  defp ecs(app) do
+    candidate = Path.expand("../../.odgn-ecs/elixir", __DIR__)
+
+    if File.dir?(candidate),
+      do: {app, path: Path.join(candidate, Atom.to_string(app)), override: true},
+      else: {app, path: "../#{app}"}
   end
 end

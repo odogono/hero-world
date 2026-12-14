@@ -5,8 +5,13 @@ import {
   timerCapability,
   type Step,
   type Timer
-} from 'ecs-engine';
-import { createEcsTalk, fromScript, toValue, type Outcome } from 'ecs-talk';
+} from 'odgn-ecs-engine';
+import {
+  createEcsTalk,
+  fromScript,
+  toValue,
+  type Outcome
+} from 'odgn-ecs-talk';
 import {
   armSystems,
   exists,

@@ -1,4 +1,4 @@
-import { elements } from 'ecs-talk';
+import { elements } from 'odgn-ecs-talk';
 import {
   createEntity,
   exists,
