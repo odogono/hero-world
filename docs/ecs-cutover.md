@@ -6,12 +6,14 @@ The record of Hero World tested against odgn-ecs's 0.1.0 candidate before it was
 
 | | Commit |
 | --- | --- |
-| odgn-ecs, the candidate | [`d365f8d`](https://github.com/odogono/odgn-ecs/commit/d365f8da0f9eea2f9fd14cba9677a61ddb4e59b4) (`main`, 2026-12-14) |
+| odgn-ecs, the candidate | [`9887359`](https://github.com/odogono/odgn-ecs/commit/98873599242b03315812f73c1c32981f1aff08da), which names the npm packages `@odgn/ecs`, `@odgn/ecs-talk` and `@odgn/ecs-engine` ([odgn-ecs#17](https://github.com/odogono/odgn-ecs/pull/17)), on `d365f8d` (`main`, 2026-12-14) |
 | Hero World, the switch | the `h3/switch` branch at its last commit, as tested below |
 | Hero World before the switch | `d64edc4` (`main`), which made the pre-extraction image |
 | NorthTalk | `@northtalk/ts` 0.7.0 and `north_talk` `5bae9a9938925d7609476726b4cc8b5acd33277e`, in Hero World and the candidate alike |
 
 ## Evidence
+
+Run first against `d365f8d`, with the unscoped names, then again in full against `9887359`, with the `@odgn` names. Both gave the results below.
 
 All of this was run with the old ECS copies out of the workspace, and in CI with them deleted.
 

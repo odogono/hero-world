@@ -7,7 +7,7 @@ Game libraries and the games built on them: Elixir (Mix) packages, and a Bun wor
 - `packages/mua_world`: the mua text adventure's World, in Elixir: gameplay, NorthTalk Scripts and the EDL content. See `packages/mua_world/AGENTS.md`.
 - `packages/mua_server`: the Phoenix server a browser plays through. See `packages/mua_server/AGENTS.md`.
 - `packages/mua_client`: the Preact browser client, and the `bun run load` load test.
-- **The ECS libraries** (`odgn-ecs`, `odgn-ecs-talk`, `odgn-ecs-engine` on npm; `odgn_ecs`, `odgn_edl`, `odgn_ecs_talk`, `odgn_ecs_engine` in Mix) come from [odogono/odgn-ecs](https://github.com/odogono/odgn-ecs), pinned at 0.1.0. Until that is published, work here with a candidate enabled ([docs/agents/ecs-candidate.md](docs/agents/ecs-candidate.md)). The old copies under `packages/` are no longer used, and go in the cutover (#341).
+- **The ECS libraries** (`@odgn/ecs`, `@odgn/ecs-talk`, `@odgn/ecs-engine` on npm; `odgn_ecs`, `odgn_edl`, `odgn_ecs_talk`, `odgn_ecs_engine` in Mix) come from [odogono/odgn-ecs](https://github.com/odogono/odgn-ecs), pinned at 0.1.0. Until that is published, work here with a candidate enabled ([docs/agents/ecs-candidate.md](docs/agents/ecs-candidate.md)). The old copies under `packages/` are no longer used, and go in the cutover (#341).
 - `packages/mua-local`: a Local World: the main World in a Web Worker with sqlite-wasm in OPFS, for offline play (ADR 0023).
 - `packages/helpers` (`odgn-helpers`): logging, strings, `trycatch`.
 - `tools/`: commit, changelog and typecheck scripts.

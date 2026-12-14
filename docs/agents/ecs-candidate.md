@@ -15,7 +15,7 @@ The checkout needs its dependencies installed (`bun install`, or `bun run setup`
 ## What `enable` does
 
 - **TypeScript:**
-  - It packs the checkout's three npm packages, `odgn-ecs`, `odgn-ecs-talk` and `odgn-ecs-engine`, into `.odgn-ecs/packages`, as npm would publish them.
+  - It packs the checkout's three npm packages, `@odgn/ecs`, `@odgn/ecs-talk` and `@odgn/ecs-engine`, into `.odgn-ecs/packages`, as npm would publish them.
   - It takes the copies (`packages/ecs`, `ecs-talk`, `ecs-engine` and `arcade`) out of the workspace.
   - It makes each workspace dependency on those packages, and the root's `overrides`, name the tarballs by relative paths. Then it runs `bun install`.
 - **Mix:**
