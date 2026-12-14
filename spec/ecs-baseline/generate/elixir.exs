@@ -72,14 +72,14 @@ defmodule Baseline do
     {:ok, world} = OdgnEdl.build(world, input("main.edl"), path: edl_path())
     id = &named(world, &1)
 
-    # Edits made during play, outside any Step: the gate is opened, a player
+    # Edits made during play, outside any Step: the gate is opened, Pat, an Entity,
     # arrives holding the sign, the guard is hurt, and the sign is destroyed,
-    # which empties the player's hands (`nullify`)
+    # which empties Pat's hands (`nullify`)
     :ok = OdgnEcs.put(world, id.("gate"), "door", %{"is_open" => true})
-    {:ok, player} = OdgnEcs.create(world)
-    :ok = OdgnEcs.put(world, player, "described", %{"name" => "Pat"})
-    :ok = OdgnEcs.put(world, player, "location", %{"in" => id.("hall")})
-    :ok = OdgnEcs.put(world, player, "holder", %{"item" => id.("sign")})
+    {:ok, pat} = OdgnEcs.create(world)
+    :ok = OdgnEcs.put(world, pat, "described", %{"name" => "Pat"})
+    :ok = OdgnEcs.put(world, pat, "location", %{"in" => id.("hall")})
+    :ok = OdgnEcs.put(world, pat, "holder", %{"item" => id.("sign")})
     :ok = OdgnEcs.put(world, id.("guard"), "stats", %{"hp" => 17, "speed" => 2.25})
     :ok = OdgnEcs.delete(world, id.("sign"))
 
@@ -130,7 +130,7 @@ defmodule Baseline do
     NorthTalk.close(talk.owner)
     :ok = OdgnEcs.close(world)
 
-    %{names: names, player: player, steps: Enum.map(Process.get(:steps), &step_summary/1)}
+    %{names: names, pat: pat, steps: Enum.map(Process.get(:steps), &step_summary/1)}
   end
 
   def migrated(path) do

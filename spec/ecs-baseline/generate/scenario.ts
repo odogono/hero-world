@@ -154,7 +154,7 @@ const named = (names: Map<string, number>, name: string) => {
 export type Log = {
   migration?: unknown;
   names: Record<string, number>;
-  player: number;
+  pat: number;
   steps: unknown[];
 };
 
@@ -170,14 +170,14 @@ export const played = async (target: Target): Promise<Log> => {
   const names = world.getDefinitionNames();
   const id = (name: string) => named(names, name);
 
-  // Edits made during play, outside any Step: the gate is opened, a player
+  // Edits made during play, outside any Step: the gate is opened, Pat, an Entity,
   // arrives holding the sign, the guard is hurt, and the sign is destroyed,
-  // which empties the player's hands (`nullify`)
+  // which empties Pat's hands (`nullify`)
   put(store, id('gate'), 'door', { is_open: true });
-  const player = createEntity(store);
-  put(store, player, 'described', { name: 'Pat' });
-  put(store, player, 'location', { in: id('hall') });
-  put(store, player, 'holder', { item: id('sign') });
+  const pat = createEntity(store);
+  put(store, pat, 'described', { name: 'Pat' });
+  put(store, pat, 'location', { in: id('hall') });
+  put(store, pat, 'holder', { item: id('sign') });
   put(store, id('guard'), 'stats', { hp: 17, speed: 2.25 });
   deleteEntity(store, id('sign'));
 
@@ -216,7 +216,7 @@ export const played = async (target: Target): Promise<Log> => {
   await world.close();
   return {
     names: Object.fromEntries([...names].sort(([a], [b]) => (a < b ? -1 : 1))),
-    player,
+    pat,
     steps: steps.map(stepSummary)
   };
 };

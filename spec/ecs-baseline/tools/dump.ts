@@ -9,7 +9,13 @@
 //
 // `--mask table.column`, before the rest, masks a column whose values depend
 // on the wall clock
-import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  statSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -29,9 +35,26 @@ const encode = (value: unknown): unknown =>
       ? { $int: value.toString() }
       : value;
 
+/**
+ * Refuses a World whose committed state isn't all in its main file: pages
+ * still in a -wal, or a -journal from a transaction that didn't finish.
+ * Reading the main file alone would then miss changes.
+ */
+const assertClosed = (path: string) => {
+  for (const side of [`${path}-wal`, `${path}-journal`]) {
+    if (existsSync(side) && statSync(side).size > 0) {
+      throw new Error(
+        `${side} still holds changes. Close every connection to the World ` +
+          '(or run PRAGMA wal_checkpoint(TRUNCATE)) before dumping it.'
+      );
+    }
+  }
+};
+
 // It reads a copy: a World in WAL mode can't be opened read-only without its
 // -shm file, and opening the original would leave -wal and -shm beside it
 export const dumpWorld = (path: string): Dump => {
+  assertClosed(path);
   const dir = mkdtempSync(join(tmpdir(), 'ecs-baseline-'));
   const copy = join(dir, 'world.db');
   copyFileSync(path, copy);

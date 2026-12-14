@@ -93,7 +93,7 @@ These were present before the extraction. They are not regressions.
 | `browser-migrated.db` | the same | The same migration |
 | `mua-local-save.db` | mua-local's own Worker in Chromium | A Local World save (ADR 0023): join as Ada, `open crate`, `north`, place a satchel, then **Save** |
 
-Each `.db` has a `.json` beside it, written by [`tools/dump.ts`](tools/dump.ts). It holds every schema object and every row, in a stable order. `*-log.json` records what the file alone doesn't show: each Definition name's id, the player's id, each Step's change set and World time, and the Migration plan. `mua-local-log.json` is the transcript of the save's session.
+Each `.db` has a `.json` beside it, written by [`tools/dump.ts`](tools/dump.ts). It holds every schema object and every row, in a stable order. `*-log.json` records what the file alone doesn't show: each Definition name's id, Pat's Entity ID (`pat`), each Step's change set and World time, and the Migration plan. `mua-local-log.json` is the transcript of the save's session.
 
 **The dump is independent of the libraries.** `dump.ts` reads a file with `bun:sqlite` alone and imports no ECS code. A candidate can therefore be checked against these files without trusting its own reader. Regenerate them only to re-verify this baseline at this revision, never with the extracted code.
 
@@ -110,7 +110,7 @@ The inputs are in `inputs/`: `components.json`, `main.edl` (which includes `room
    - `holder`: a Play-state Reference that nullifies
    - `tether`: a required Reference that cascades
 2. **Build `main.edl`.** It brings in an include, atom inheritance, and `$name` References in `location`, `exits`, `holder` and `tether`.
-3. **Make edits during play, outside a Step.** Open the gate, and set the guard's hp to 17. Create the player, Pat, in the hall, holding the sign. Then delete the sign. This nullifies Pat's `holder.item` and records `sign` in `edl_deleted_name`.
+3. **Make edits during play, outside a Step.** Open the gate, and set the guard's hp to 17. Create Pat's Entity in the hall, holding the sign. It is a bare Entity, not a Player: there is no Account or Character. Then delete the sign. This nullifies Pat's `holder.item` and records `sign` in `edl_deleted_name`.
 4. **Start the engine.** Arm the `decay` System at 0. It runs every 1000 and takes 1 hp from each entity with `stats`. Start the timer Capability and load `bell.talk` as the `bell` atom's Script.
 5. **Step at 1500:** send `arm 5, "loud"` to the tower. This stores a durable timer, `bell`, due at 6500 ms, with args `[5, "loud"]`.
 6. **`advance(2500)`:** `decay` runs once, the key goes to hp 2 and the guard to hp 16, and its `last_run` is 2500.
@@ -133,7 +133,7 @@ Entity ids are the same in every implementation:
 | shadow | 7 |
 | sign (deleted) | 8 |
 | old_bench | 9 |
-| Pat | 10 |
+| Pat's Entity | 10 |
 | garden (after the Migration) | 11 |
 
 ### How the implementations already differ
@@ -198,17 +198,23 @@ sh spec/ecs-baseline/verify.sh    # the Worlds: see below
 
 [`verify.sh`](verify.sh) runs two checks:
 
-- It confirms that every committed World still dumps to its committed JSON.
-- It regenerates everything with [`generate.sh`](generate.sh) into a temporary directory, then compares every dump, log and the Arcade fingerprint with `worlds/`.
+- It confirms that every expected World is present, with both its `.db` and its `.json`, and that the `.db` still dumps to the `.json`. It also requires every log and `arcade.json`.
+- It regenerates everything with [`generate.sh`](generate.sh) into a temporary directory. Then it checks each regenerated World against the committed dump, and compares each log and the Arcade fingerprint with `worlds/`.
 
-`verify.sh --files` runs only the first check, which needs nothing but Bun. Use it to check a copy of the fixtures, such as one imported into odgn-ecs.
+A missing file fails either check, so an incomplete copy can't pass. `verify.sh --files` runs only the first check, which needs nothing but Bun. Use it to check a copy of the fixtures, such as one imported into odgn-ecs.
 
 To use a World elsewhere, copy the `.db` and its `.json`. Then check the result of your own reopening or migration with:
 
 ```sh
 bun spec/ecs-baseline/tools/dump.ts <world.db>                     # print a dump
 bun spec/ecs-baseline/tools/dump.ts --check <world.db> <dump.json> # compare
+
+# the Local World save: its World time follows the wall clock
+bun spec/ecs-baseline/tools/dump.ts --mask ecs_engine_meta.value \
+  --check mua-local-save.db mua-local-save.json
 ```
+
+Close every connection to a World before you dump it. `dump.ts` refuses a World whose `-wal` or `-journal` still holds changes, since the main file alone would then be out of date.
 
 ### Generating one part
 

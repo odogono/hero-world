@@ -99,7 +99,7 @@
     "tower": 3,
     "yard": 2
   },
-  "player": 10,
+  "pat": 10,
   "steps": [
     {
       "changes": [],

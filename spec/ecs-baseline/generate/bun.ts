@@ -10,6 +10,7 @@ import { join, resolve } from 'node:path';
 
 import { DatabaseType } from '../../../packages/ecs/src/db/index.ts';
 import { dumpWorld } from '../tools/dump';
+import { clearDatabaseFiles } from '../tools/files';
 import { migrated, played } from './scenario';
 
 const json = (v: unknown) => `${JSON.stringify(v, null, 1)}\n`;
@@ -22,17 +23,10 @@ if (!outArg) {
 const out = resolve(outArg);
 mkdirSync(out, { recursive: true });
 
-const fresh = (path: string) => {
-  for (const suffix of ['', '-wal', '-shm', '-journal']) {
-    rmSync(path + suffix, { force: true });
-  }
-  return path;
-};
-
-const playedDb = fresh(join(out, 'bun-played.db'));
+const playedDb = clearDatabaseFiles(join(out, 'bun-played.db'));
 const log = await played({ path: playedDb, type: DatabaseType.BUN });
 
-const migratedDb = fresh(join(out, 'bun-migrated.db'));
+const migratedDb = clearDatabaseFiles(join(out, 'bun-migrated.db'));
 copyFileSync(playedDb, migratedDb);
 const plan = await migrated({ path: migratedDb, type: DatabaseType.BUN });
 

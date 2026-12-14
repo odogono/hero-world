@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
 import { bundleWorker } from '../../../packages/mua-local/scripts/bundle';
+import { clearDatabaseFiles } from '../tools/files';
 
 const MUA_LOCAL = resolve(import.meta.dir, '../../../packages/mua-local');
 // Playwright is a dependency of mua-local, not of the repository root
@@ -118,13 +119,7 @@ const until = async (page: Page, check: (m: Heard[]) => boolean) => {
   }
 };
 
-const fresh = (name: string) => {
-  const path = join(out, name);
-  for (const suffix of ['', '-wal', '-shm', '-journal']) {
-    rmSync(path + suffix, { force: true });
-  }
-  return path;
-};
+const fresh = (name: string) => clearDatabaseFiles(join(out, name));
 
 try {
   // -- The baseline scenario, in a Worker -------------------------------------
