@@ -1,6 +1,6 @@
 // Saving a Local World as a file, and loading one in its place (#219), with
 // Bun's sqlite on disk in place of the Worker's OPFS.
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -97,6 +97,26 @@ describe('saving and loading a Local World', () => {
     );
     await h.local.receive({ name: 'Bob', type: 'join' });
     expect(room(h.sent)).toBe('The Square');
+  });
+
+  test('loads a save the pre-extraction ECS wrote, and plays on from it', async () => {
+    // spec/ecs-baseline: Ada joined, opened the crate and went north (#338)
+    const save = new Uint8Array(
+      readFileSync(
+        join(
+          import.meta.dir,
+          '../../../../spec/ecs-baseline/worlds/mua-local-save.db'
+        )
+      )
+    );
+    const h = host();
+    await h.local.receive({ bytes: save, type: 'load' });
+    expect(last(h.sent, 'loaded')).toEqual({ event: 'loaded' });
+
+    await h.local.receive({ name: 'Ada', type: 'join' });
+    expect(room(h.sent)).toBe('The Square');
+    await h.local.receive({ ref: 1, text: 'south', type: 'command' });
+    expect(room(h.sent)).toBe('Harbour Steps');
   });
 
   test('migrates a save from an older World before it plays', async () => {

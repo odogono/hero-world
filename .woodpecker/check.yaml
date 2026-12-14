@@ -19,7 +19,8 @@ steps:
     environment:
       CHECK_ELIXIR_SKIP: '1'
     commands:
-      - bun install --frozen-lockfile
+      # odgn-ecs's candidate, until its release (tools/ecs/ci-stage.sh)
+      - sh tools/ecs/ci-stage.sh
       - bun run check
       # ecs-talk and the Mix packages use one odgn-talk commit (ADR 0021)
       - bun run check:northtalk
