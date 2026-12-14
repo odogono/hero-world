@@ -1,0 +1,8 @@
+#!/bin/sh
+# Refuses a commit while a candidate odgn-ecs checkout is enabled: its
+# manifests and lockfiles name the candidate's tarballs, not Hero World's
+# dependencies (docs/agents/ecs-candidate.md).
+if [ -f .odgn-ecs/state.json ]; then
+  echo 'pre-commit: an odgn-ecs checkout is enabled; run `bun tools/ecs/override.ts disable` first' >&2
+  exit 1
+fi
