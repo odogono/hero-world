@@ -1,0 +1,144 @@
+{
+  "names": {
+    "gate": 4,
+    "guard": 6,
+    "hall": 1,
+    "key": 5,
+    "old_bench": 9,
+    "shadow": 7,
+    "sign": 8,
+    "tower": 3,
+    "yard": 2
+  },
+  "player": 10,
+  "steps": [
+    {
+      "ok": true,
+      "world_time": 1500,
+      "changes": []
+    },
+    {
+      "ok": true,
+      "world_time": 2500,
+      "changes": [
+        [
+          5,
+          "stats",
+          "changed",
+          {
+            "hp": 2,
+            "speed": 1.5,
+            "tags": [
+              "brass",
+              "small"
+            ]
+          }
+        ],
+        [
+          6,
+          "stats",
+          "changed",
+          {
+            "hp": 16,
+            "speed": 2.25,
+            "tags": null
+          }
+        ]
+      ]
+    },
+    {
+      "ok": true,
+      "world_time": 3000,
+      "changes": []
+    }
+  ],
+  "migration": {
+    "missing": [
+      {
+        "name": "sign",
+        "eid": 8
+      }
+    ],
+    "atoms": {
+      "removed": [],
+      "added": [
+        "heavy"
+      ],
+      "changed": []
+    },
+    "created": [
+      "garden"
+    ],
+    "gone": [
+      {
+        "name": "old_bench",
+        "eid": 9
+      }
+    ],
+    "kept": [
+      {
+        "name": "gate",
+        "components": [
+          "door"
+        ],
+        "eid": 4
+      },
+      {
+        "name": "key",
+        "components": [
+          "stats"
+        ],
+        "eid": 5
+      },
+      {
+        "name": "guard",
+        "components": [
+          "stats"
+        ],
+        "eid": 6
+      }
+    ],
+    "pruned": false,
+    "renamed": [],
+    "updated": [
+      {
+        "name": "tower",
+        "removed": [],
+        "added": [],
+        "changed": [
+          "described"
+        ],
+        "eid": 3,
+        "lineage": null
+      },
+      {
+        "name": "gate",
+        "removed": [],
+        "added": [],
+        "changed": [
+          "location"
+        ],
+        "eid": 4,
+        "lineage": {
+          "to": [
+            "portal",
+            "heavy"
+          ],
+          "from": [
+            "portal"
+          ]
+        }
+      },
+      {
+        "name": "shadow",
+        "removed": [],
+        "added": [],
+        "changed": [
+          "described"
+        ],
+        "eid": 7,
+        "lineage": null
+      }
+    ]
+  }
+}
