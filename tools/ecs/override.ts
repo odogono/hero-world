@@ -366,8 +366,8 @@ const APPS = ['odgn_ecs', 'odgn_edl', 'odgn_ecs_talk', 'odgn_ecs_engine'];
 /**
  * What is wrong with a released library in a Mix project, if anything: the
  * store and EDL must come from Hex, the adapter and engine from odgn-ecs's
- * tag, each at `version` and locked there. `git` and `version` are the
- * project's `@ecs_git` and `@ecs_version`.
+ * tag, locked at `version`, and at that version once compiled. `git` and
+ * `version` are the project's `@ecs_git` and `@ecs_version`.
  */
 export const mixReleaseProblem = (
   app: string,
@@ -383,8 +383,10 @@ export const mixReleaseProblem = (
   if (dep.source !== source) {
     return `from ${dep.source}, not ${source}`;
   }
-  if (dep.version !== version) {
-    return `version ${dep.version ?? 'unknown'}, not ${version}`;
+  // `mix deps` gives the version only once the library is compiled; the
+  // lock pins it either way
+  if (dep.version !== undefined && dep.version !== version) {
+    return `version ${dep.version}, not ${version}`;
   }
   const locked = hex
     ? dep.locked?.startsWith(`${version} (${app})`)

@@ -198,6 +198,26 @@ test('a released Mix library must come from Hex or the tag, at its version and l
       '0.1.0'
     )
   ).toBe('version 0.2.0, not 0.1.0');
+  // not compiled yet, so no version: the lock decides
+  expect(
+    mixReleaseProblem(
+      'odgn_ecs',
+      { ...found.odgn_ecs!, version: undefined },
+      GIT,
+      '0.1.0'
+    )
+  ).toBeUndefined();
+  expect(
+    mixReleaseProblem(
+      'odgn_ecs_talk',
+      {
+        locked: '1234abc (tag: v0.2.0)',
+        source: `${GIT} - v0.1.0`
+      },
+      GIT,
+      '0.1.0'
+    )
+  ).toBe('locked at 1234abc (tag: v0.2.0)');
   expect(
     mixReleaseProblem(
       'odgn_ecs',
