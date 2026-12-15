@@ -1,6 +1,14 @@
 import { expect, test } from 'bun:test';
 
-import { apply, plan, revert } from './override';
+import {
+  apply,
+  lockedAs,
+  mixEntries,
+  mixReleaseProblem,
+  npmReleaseProblem,
+  plan,
+  revert
+} from './override';
 
 type Json = Record<string, unknown>;
 
@@ -98,4 +106,107 @@ test("disable removes the overrides it made, once they're empty", () => {
   apply(m, changes);
   revert(m, changes);
   expect('overrides' in m.get('package.json')!).toBe(false);
+});
+
+const LOCK = `{
+  "workspaces": {
+    "packages/mua-world": {
+      "dependencies": {
+        "@odgn/ecs": "0.1.0",
+      },
+    },
+  },
+  "packages": {
+    "@odgn/ecs": ["@odgn/ecs@0.1.0", "", {}, "sha512-x"],
+
+    "@odgn/ecs-talk": ["@odgn/ecs-talk@file:.odgn-ecs/packages/odgn-ecs-talk-0.1.0.tgz", {}],
+  }
+}`;
+
+test('reads what bun.lock resolves a package to', () => {
+  expect(lockedAs(LOCK, '@odgn/ecs')).toBe('@odgn/ecs@0.1.0');
+  expect(lockedAs(LOCK, '@odgn/ecs-talk')).toBe(
+    '@odgn/ecs-talk@file:.odgn-ecs/packages/odgn-ecs-talk-0.1.0.tgz'
+  );
+  expect(lockedAs(LOCK, '@odgn/ecs-engine')).toBeUndefined();
+});
+
+test('a released npm package must be locked from npm and installed at its version', () => {
+  const release = { name: '@odgn/ecs', version: '0.1.0' };
+  expect(
+    npmReleaseProblem('@odgn/ecs', '0.1.0', '@odgn/ecs@0.1.0', release)
+  ).toBeUndefined();
+  // another version installed, though the lock and the path say 0.1.0
+  expect(
+    npmReleaseProblem('@odgn/ecs', '0.1.0', '@odgn/ecs@0.1.0', {
+      name: '@odgn/ecs',
+      version: '0.2.0-local'
+    })
+  ).toBe('installed is @odgn/ecs@0.2.0-local, not 0.1.0');
+  expect(
+    npmReleaseProblem('@odgn/ecs', '0.1.0', '@odgn/ecs@0.1.0', {
+      name: 'odgn-ecs',
+      version: '0.1.0'
+    })
+  ).toBe('installed is odgn-ecs@0.1.0, not 0.1.0');
+  // a local source left in the lock
+  expect(
+    npmReleaseProblem(
+      '@odgn/ecs-talk',
+      '0.1.0',
+      lockedAs(LOCK, '@odgn/ecs-talk'),
+      { name: '@odgn/ecs-talk', version: '0.1.0' }
+    )
+  ).toContain('bun.lock has @odgn/ecs-talk@file:');
+  expect(
+    npmReleaseProblem('@odgn/ecs-engine', '0.1.0', undefined, undefined)
+  ).toBe('not in bun.lock');
+});
+
+const MIX_DEPS = `* odgn_ecs 0.1.0 (Hex package) (mix)
+  locked at 0.1.0 (odgn_ecs) 444100ba
+  ok
+* odgn_ecs_talk 0.1.0 (https://github.com/odogono/odgn-ecs.git - v0.1.0) (mix)
+  locked at 66bee85 (tag: v0.1.0)
+  ok
+* odgn_edl 0.2.0-dev (../../odgn-ecs/impl/elixir/odgn_edl) (mix)
+  ok
+`;
+const GIT = 'https://github.com/odogono/odgn-ecs.git';
+
+test('a released Mix library must come from Hex or the tag, at its version and locked there', () => {
+  const found = mixEntries(MIX_DEPS);
+  expect(found.odgn_ecs).toEqual({
+    locked: '0.1.0 (odgn_ecs) 444100ba',
+    source: 'Hex package',
+    version: '0.1.0'
+  });
+  expect(
+    mixReleaseProblem('odgn_ecs', found.odgn_ecs, GIT, '0.1.0')
+  ).toBeUndefined();
+  expect(
+    mixReleaseProblem('odgn_ecs_talk', found.odgn_ecs_talk, GIT, '0.1.0')
+  ).toBeUndefined();
+  expect(mixReleaseProblem('odgn_edl', found.odgn_edl, GIT, '0.1.0')).toBe(
+    'from ../../odgn-ecs/impl/elixir/odgn_edl, not Hex package'
+  );
+  expect(
+    mixReleaseProblem(
+      'odgn_ecs',
+      { ...found.odgn_ecs!, version: '0.2.0' },
+      GIT,
+      '0.1.0'
+    )
+  ).toBe('version 0.2.0, not 0.1.0');
+  expect(
+    mixReleaseProblem(
+      'odgn_ecs',
+      { ...found.odgn_ecs!, locked: undefined },
+      GIT,
+      '0.1.0'
+    )
+  ).toBe('locked at nothing');
+  expect(mixReleaseProblem('odgn_ecs_engine', undefined, GIT, '0.1.0')).toBe(
+    'not in mix deps'
+  );
 });

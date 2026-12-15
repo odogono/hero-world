@@ -322,21 +322,40 @@ const resolvedFrom = (name: string, dir: string) => {
   }
 };
 
+/** One odgn_ library in `mix deps`: its version, source and lock */
+export type MixDep = { locked?: string; source: string; version?: string };
+
+/**
+ * The odgn_ libraries in `mix deps` output: `* odgn_ecs 0.1.0 (Hex package)
+ * (mix)`, then `locked at 0.1.0 (odgn_ecs) 444100ba` or `locked at 66bee85
+ * (tag: v0.1.0)`
+ */
+export const mixEntries = (text: string): Record<string, MixDep> => {
+  const found: Record<string, MixDep> = {};
+  for (const [, app, version, source, rest] of text.matchAll(
+    /^\* (odgn_\w+) (?:([^\s(]\S*) )?\(([^)]+)\)[^\n]*\n((?: {2}[^\n]*\n?)*)/gm
+  )) {
+    found[app!] = {
+      locked: /^ {2}locked at (.+)$/m.exec(rest ?? '')?.[1]?.trim(),
+      source: source!,
+      version
+    };
+  }
+  return found;
+};
+
 /**
  * Where each odgn_ library comes from for a Mix project, as `mix deps`
  * reports it: a path, relative to the repository, or what else it names,
  * such as "Hex package"
  */
-const mixPaths = (dir: string): Record<string, string> => {
-  const text = must(['mix', 'deps'], join(ROOT, dir));
-  const found: Record<string, string> = {};
-  for (const [, app, source] of text.matchAll(
-    /^\* (odgn_\w+) (?:[^\s(]\S* )?\(([^)]+)\)/gm
-  )) {
-    const path = resolve(ROOT, dir, source!);
-    found[app!] = existsSync(path)
-      ? relative(ROOT, realpathSync(path))
-      : source!;
+const mixDepsOf = (dir: string): Record<string, MixDep> => {
+  const found = mixEntries(must(['mix', 'deps'], join(ROOT, dir)));
+  for (const dep of Object.values(found)) {
+    const path = resolve(ROOT, dir, dep.source);
+    if (existsSync(path)) {
+      dep.source = relative(ROOT, realpathSync(path));
+    }
   }
   return found;
 };
@@ -345,17 +364,72 @@ const mixPaths = (dir: string): Record<string, string> => {
 const APPS = ['odgn_ecs', 'odgn_edl', 'odgn_ecs_talk', 'odgn_ecs_engine'];
 
 /**
- * Where `mix deps` says each library comes from in a Mix project when
- * released: the store and EDL from Hex, the adapter and engine from
- * odgn-ecs's tag, as the project's `@ecs_git` and `@ecs_version` name it
+ * What is wrong with a released library in a Mix project, if anything: the
+ * store and EDL must come from Hex, the adapter and engine from odgn-ecs's
+ * tag, each at `version` and locked there. `git` and `version` are the
+ * project's `@ecs_git` and `@ecs_version`.
  */
-const releasedFrom = (dir: string, app: string) => {
+export const mixReleaseProblem = (
+  app: string,
+  dep: MixDep | undefined,
+  git: string,
+  version: string
+): string | undefined => {
+  if (!dep) {
+    return 'not in mix deps';
+  }
+  const hex = app === 'odgn_ecs' || app === 'odgn_edl';
+  const source = hex ? 'Hex package' : `${git} - v${version}`;
+  if (dep.source !== source) {
+    return `from ${dep.source}, not ${source}`;
+  }
+  if (dep.version !== version) {
+    return `version ${dep.version ?? 'unknown'}, not ${version}`;
+  }
+  const locked = hex
+    ? dep.locked?.startsWith(`${version} (${app})`)
+    : dep.locked?.endsWith(`(tag: v${version})`);
+  return locked ? undefined : `locked at ${dep.locked ?? 'nothing'}`;
+};
+
+/** A Mix project's `@ecs_git` and `@ecs_version` */
+const ecsRelease = (dir: string) => {
   const mix = readFileSync(join(ROOT, dir, 'mix.exs'), 'utf8');
-  const version = /@ecs_version "([^"]+)"/.exec(mix)?.[1];
-  const git = /@ecs_git "([^"]+)"/.exec(mix)?.[1];
-  return app === 'odgn_ecs' || app === 'odgn_edl'
-    ? 'Hex package'
-    : `${git} - v${version}`;
+  return {
+    git: /@ecs_git "([^"]+)"/.exec(mix)?.[1] ?? '',
+    version: /@ecs_version "([^"]+)"/.exec(mix)?.[1] ?? ''
+  };
+};
+
+/** What bun.lock resolves `name` to: `@odgn/ecs@0.1.0`, or a local source */
+export const lockedAs = (lock: string, name: string): string | undefined => {
+  // a `packages` entry: `    "@odgn/ecs": ["@odgn/ecs@0.1.0", "", …]`
+  const key = `    ${JSON.stringify(name)}: [`;
+  const line = lock.split('\n').find(l => l.startsWith(key));
+  const first = line && /^"(?:[^"\\]|\\.)*"/.exec(line.slice(key.length));
+  return first ? (JSON.parse(first[0]) as string) : undefined;
+};
+
+/**
+ * What is wrong with a released npm package, if anything: bun.lock must
+ * take it from npm at the version Mua names, and what is installed must be
+ * that package and version
+ */
+export const npmReleaseProblem = (
+  name: string,
+  wanted: string,
+  locked: string | undefined,
+  installed: { name?: unknown; version?: unknown } | undefined
+): string | undefined => {
+  if (locked !== `${name}@${wanted}`) {
+    return locked
+      ? `bun.lock has ${locked}, not ${name}@${wanted} from npm`
+      : 'not in bun.lock';
+  }
+  if (installed?.name !== name || installed.version !== wanted) {
+    return `installed is ${String(installed?.name)}@${String(installed?.version)}, not ${wanted}`;
+  }
+  return undefined;
 };
 
 /** The enabled tarballs, unpacked, by package */
@@ -419,40 +493,57 @@ const report = () => {
       : "odgn-ecs: odgn-ecs's releases"
   );
   let wrong = 0;
+  /** `problem` is true when it's wrong without a reason to give */
   const line = (
     where: string,
     what: string,
     to: string | undefined,
-    ok: boolean
+    problem: string | boolean | undefined
   ) => {
+    const why = typeof problem === 'string' ? ` (${problem})` : '';
     console.log(
-      `  ${ok ? 'ok  ' : 'FAIL'} ${where}: ${what} → ${to ?? 'nothing'}`
+      `  ${problem ? 'FAIL' : 'ok  '} ${where}: ${what} → ${to ?? 'nothing'}${why}`
     );
-    wrong += ok ? 0 : 1;
+    wrong += problem ? 1 : 0;
   };
+  const lock = readFileSync(join(ROOT, 'bun.lock'), 'utf8');
   const unpacked = enabled ? unpack() : undefined;
   for (const dir of packageDirs()) {
     const deps = { ...(readJson(`${dir}/package.json`).dependencies as Json) };
     for (const name of PACKAGES.filter(n => n in deps)) {
       const to = resolvedFrom(name, dir);
-      // enabled, it must be the very tarball: every file the same
-      const ok =
-        to !== undefined &&
+      // enabled, it must be the very tarball: every file the same; else the
+      // release bun.lock takes from npm, at the version Mua names
+      const problem =
+        to === undefined ||
         (enabled
-          ? sameFiles(unpacked!.get(name)!, join(ROOT, to))
-          : to.startsWith('node_modules/') && !to.includes(DIR));
-      line(dir, name, to, ok);
+          ? !sameFiles(unpacked!.get(name)!, join(ROOT, to))
+          : !to.startsWith('node_modules/') ||
+            to.includes(DIR) ||
+            npmReleaseProblem(
+              name,
+              String(deps[name]),
+              lockedAs(lock, name),
+              readJson(`${to}/package.json`)
+            ));
+      line(dir, name, to, problem);
     }
   }
   for (const dir of MIX) {
-    const paths = mixPaths(dir);
+    const found = mixDepsOf(dir);
+    const { git, version } = ecsRelease(dir);
     for (const app of APPS) {
-      const to = paths[app];
+      const to = found[app]?.source;
       const inCheckout =
         to !== undefined &&
         elixir !== undefined &&
         join(ROOT, to).startsWith(`${elixir}/`);
-      line(dir, app, to, enabled ? inCheckout : to === releasedFrom(dir, app));
+      line(
+        dir,
+        app,
+        to,
+        enabled ? !inCheckout : mixReleaseProblem(app, found[app], git, version)
+      );
     }
   }
   if (wrong > 0) {
