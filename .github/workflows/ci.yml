@@ -60,7 +60,8 @@ jobs:
             packages/mua_world/deps
             packages/mua_world/_build
           key: mua-world-${{ hashFiles('packages/mua_world/mix.lock') }}
-      - run: mix deps.get
+      # a git dependency's first fetch can fail; a second works
+      - run: mix deps.get || mix deps.get
       - run: mix format --check-formatted
       - run: mix compile --warnings-as-errors
       - run: mix test
@@ -84,7 +85,8 @@ jobs:
             packages/mua_server/deps
             packages/mua_server/_build
           key: mua-server-${{ hashFiles('packages/mua_server/mix.lock', 'packages/mua_world/mix.lock') }}
-      - run: mix deps.get
+      # a git dependency's first fetch can fail; a second works
+      - run: mix deps.get || mix deps.get
       - run: mix format --check-formatted
       - run: mix compile --warnings-as-errors
       - run: mix test
@@ -111,7 +113,7 @@ jobs:
       - run: bun install --frozen-lockfile
         working-directory: .
       - run: bunx playwright install --with-deps chromium
-      - run: mix deps.get && mix compile
+      - run: (mix deps.get || mix deps.get) && mix compile
         working-directory: packages/mua_server
       - run: bun run e2e
 
