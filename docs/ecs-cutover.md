@@ -15,11 +15,19 @@ The record of Hero World's switch to odgn-ecs ([the plan](https://github.com/odo
 
 ## Rollback
 
-The last revision before the switch is `d64edc4` (`main`), whose image is the pre-extraction one. If the cutover regresses, revert its PR, or redeploy an image built from `d64edc4`. That image opens a copy of a World the released image has run, so try that before restoring a backup, and keep the current World's files first.
+The last revision before the switch is `d64edc4` (`main`). The image tested below was built from it on 2026-12-14 and kept, tagged `mua:pre-extraction`:
+
+```text
+sha256:d05dd241de59910ab4d38731489d7479e68719cdb85621eb83f6e5e545a36758
+```
+
+The released image it was tested against, from `020e37d`, is `sha256:2dd0f3b2d03cf16a349a7984f81e295b87fcf2cbebabe5591c66dda53cb58959`. A rebuild from `d64edc4` can differ, as its base images are named by mutable tags, so check an image's ID first (`docker image inspect --format '{{.Id}}' <image>`). On the server, the deploy keeps the image it replaced as `mua:prev`, which is the one that last ran the live World.
+
+If the cutover regresses, revert its PR, or redeploy the previous image. That image opens a copy of a World the released image has run, so try that before restoring a backup, and copy the current World's files first.
 
 ## The cutover's evidence
 
-Checked on the `h3/switch` branch after the cutover's two commits, with Mua installing the releases only.
+Checked on the `h3/switch` branch at `020e37d`, after the cutover's two commits, with Mua installing the releases only. CI ran again on each later commit.
 
 - **A clean checkout:** CI's GitHub Actions and Woodpecker pipelines, from fresh clones, with new cache keys: lint, format, types, the Bun tests, both Mix packages with warnings as errors, both browser suites, the NorthTalk pins, and the release image.
 - **Locally:** `bun run check` with Mix (tools 152, odgn-helpers 200, mua-world 146, mua-local 79, mua-client 99; mua_server 83, mua_world 377). `override.ts status` resolves all 12 ECS dependencies to npm, Hex and the tag.
@@ -37,7 +45,7 @@ Checked on the `h3/switch` branch after the cutover's two commits, with Mua inst
 | | Commit |
 | --- | --- |
 | odgn-ecs, the candidate | [`9887359`](https://github.com/odogono/odgn-ecs/commit/98873599242b03315812f73c1c32981f1aff08da), which names the npm packages `@odgn/ecs`, `@odgn/ecs-talk` and `@odgn/ecs-engine` ([odgn-ecs#17](https://github.com/odogono/odgn-ecs/pull/17)), on `d365f8d` (`main`, 2026-12-14) |
-| Hero World, the switch | the `h3/switch` branch at its last commit, as tested below |
+| Hero World, the switch | against `d365f8d`: `7b50785` (`f93c8c8` adds only docs). Against `9887359`: `b0e182b` (`b2ebaad` before it changes only the `pre-push` hook). CI last ran the candidate on `f015531`, whose code is `b0e182b`'s, against odgn-ecs `7015933`: #17 as merged, which differs from `9887359` only in `tools/pack` |
 | Hero World before the switch | `d64edc4` (`main`), which made the pre-extraction image |
 | NorthTalk | `@northtalk/ts` 0.7.0 and `north_talk` `5bae9a9938925d7609476726b4cc8b5acd33277e`, in Hero World and the candidate alike |
 
@@ -63,4 +71,14 @@ All of this was run with the old ECS copies out of the workspace, and in CI with
 - **A pre-extraction Local World save:** `spec/ecs-baseline/worlds/mua-local-save.db` loads on the candidate in mua-local. Its Character plays on from where it was saved: a new test in `saves.test.ts`.
 - **Switching back:** `tools/ecs/cycle.sh` enabled and disabled the candidate twice. Each time, every tracked file was left exactly as it was: no path and no lockfile change.
 
-Testing a later unpublished odgn-ecs works the same way: [ecs-candidate.md](agents/ecs-candidate.md).
+### What to test again if the candidate changes
+
+This applied until 0.1.0 was published. For a later unpublished odgn-ecs, use [ecs-candidate.md](agents/ecs-candidate.md) on the current `main`; these Hero World commits stay as the record of what was tested, as later ones have the releases.
+
+On the new candidate's commit:
+
+1. **The pipelines:** `check`, `elixir` and `e2e`, with `ODGN_ECS_REF` set to it, and `candidate.yaml`.
+2. **The image:** from a new staged context.
+3. **The server:** the takeover of a pre-extraction World, the restart, and the backup restore.
+
+A change confined to odgn-ecs's docs or its own tooling needs only the pipelines.
