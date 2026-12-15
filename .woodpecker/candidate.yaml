@@ -30,6 +30,6 @@ steps:
       HEX_HOME: /woodpecker-go-cache/${CI_REPO}/hex
     commands:
       - git config --global --add safe.directory "$PWD"
-      # enabling the candidate installs everything; before odgn-ecs is
-      # published, nothing installs without it
+      - bun install --frozen-lockfile
+      - sh tools/elixir/deps.sh
       - sh tools/ecs/candidate.sh --ref "$${ODGN_ECS_REF:-main}" --disposable

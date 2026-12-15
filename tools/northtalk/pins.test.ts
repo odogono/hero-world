@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
@@ -77,23 +77,23 @@ test('rejects a missing pin, a mismatch, and nothing to check', () => {
   ]);
 });
 
-test("checks Mua's manifests always, and a candidate's while one is enabled", () => {
+test("checks Mua's manifests, and the releases' or a candidate's", () => {
   const root = mkdtempSync(join(tmpdir(), 'pins-'));
-  const touch = (file: string) => {
-    mkdirSync(dirname(join(root, file)), { recursive: true });
-    writeFileSync(join(root, file), '');
-  };
   try {
-    touch('packages/ecs-talk/package.json');
-    const without = manifests(root);
-    expect(without.checkout).toBeUndefined();
-    expect(without.ts.map(m => m.label)).toEqual([
+    const released = manifests(root);
+    expect(released.checkout).toBeUndefined();
+    expect(released.ts.map(m => m.label)).toEqual([
       'packages/mua-world/package.json',
-      'packages/ecs-talk/package.json'
+      'packages/mua-world/node_modules/@odgn/ecs-talk/package.json',
+      'packages/mua-world/node_modules/@odgn/ecs-engine/package.json'
     ]);
-    expect(without.mix.map(m => m.label)).toEqual([
+    expect(released.mix.map(m => m.label)).toEqual([
       'packages/mua_world/mix.exs',
-      'packages/mua_server/mix.exs'
+      'packages/mua_server/mix.exs',
+      'packages/mua_world/deps/odgn_ecs_talk/impl/elixir/odgn_ecs_talk/mix.exs',
+      'packages/mua_world/deps/odgn_ecs_engine/impl/elixir/odgn_ecs_engine/mix.exs',
+      'packages/mua_server/deps/odgn_ecs_talk/impl/elixir/odgn_ecs_talk/mix.exs',
+      'packages/mua_server/deps/odgn_ecs_engine/impl/elixir/odgn_ecs_engine/mix.exs'
     ]);
 
     mkdirSync(join(root, '.odgn-ecs'));
@@ -101,9 +101,14 @@ test("checks Mua's manifests always, and a candidate's while one is enabled", ()
       join(root, '.odgn-ecs/state.json'),
       JSON.stringify({ checkout: '/elsewhere/odgn-ecs' })
     );
-    const with_ = manifests(root);
-    expect(with_.checkout).toBe('/elsewhere/odgn-ecs');
-    expect(with_.mix.map(m => m.label)).toEqual([
+    const candidate = manifests(root);
+    expect(candidate.checkout).toBe('/elsewhere/odgn-ecs');
+    expect(candidate.ts.map(m => m.label)).toEqual([
+      'packages/mua-world/package.json',
+      'candidate:impl/ts/ecs-talk/package.json',
+      'candidate:impl/ts/ecs-engine/package.json'
+    ]);
+    expect(candidate.mix.map(m => m.label)).toEqual([
       'packages/mua_world/mix.exs',
       'packages/mua_server/mix.exs',
       'candidate:impl/elixir/odgn_ecs_talk/mix.exs',

@@ -407,6 +407,20 @@ const mixPaths = (dir: string): Record<string, string> => {
 /** The four libraries, which each Mix project must take from one place */
 const APPS = ['odgn_ecs', 'odgn_edl', 'odgn_ecs_talk', 'odgn_ecs_engine'];
 
+/**
+ * Where `mix deps` says each library comes from in a Mix project when
+ * released: the store and EDL from Hex, the adapter and engine from
+ * odgn-ecs's tag, as the project's `@ecs_git` and `@ecs_version` name it
+ */
+const releasedFrom = (dir: string, app: string) => {
+  const mix = readFileSync(join(ROOT, dir, 'mix.exs'), 'utf8');
+  const version = /@ecs_version "([^"]+)"/.exec(mix)?.[1];
+  const git = /@ecs_git "([^"]+)"/.exec(mix)?.[1];
+  return app === 'odgn_ecs' || app === 'odgn_edl'
+    ? 'Hex package'
+    : `${git} - v${version}`;
+};
+
 /** The enabled tarballs, unpacked, by package */
 const unpack = () => {
   const into = mkdtempSync(join(tmpdir(), 'odgn-ecs-tarballs-'));
@@ -517,7 +531,7 @@ const report = () => {
           ? inCheckout
           : copies
             ? to?.startsWith('packages/odgn_') === true
-            : to?.startsWith(`${dir}/deps/`) === true
+            : to === releasedFrom(dir, app)
       );
     }
   }

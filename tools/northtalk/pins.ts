@@ -4,11 +4,12 @@
 // names one exact release, and every mix.exs pins `north_talk` to the commit
 // that release was published from (its registry `gitHead`).
 //
-// It checks Mua's direct dependencies (mua-world, mua_world, mua_server),
-// the ECS copies in packages/ while they are there, and, while
-// tools/ecs/override.ts has a candidate odgn-ecs checkout enabled, the
-// candidate's adapter and engine in both languages. Each of those must pin
-// NorthTalk; a missing pin, a mismatch, or nothing to check fails.
+// It checks Mua's direct dependencies (mua-world, mua_world, mua_server) and
+// the odgn-ecs adapter and engine in both languages: the installed releases,
+// or, while tools/ecs/override.ts has a candidate odgn-ecs checkout enabled,
+// the candidate's. Each of those must pin NorthTalk; a missing pin, a
+// mismatch, or nothing to check fails. Run it after `bun run setup`, which
+// installs the releases.
 //
 //   bun tools/northtalk/pins.ts
 import { existsSync, readFileSync } from 'node:fs';
@@ -87,15 +88,17 @@ export const pinErrors = (
 /** Mua's own, which always pin NorthTalk */
 const MUA_TS = ['packages/mua-world/package.json'];
 const MUA_MIX = ['packages/mua_world/mix.exs', 'packages/mua_server/mix.exs'];
-/** The ECS copies that pin it, while they are in packages/ */
-const COPIES_TS = [
-  'packages/ecs-talk/package.json',
-  'packages/ecs-engine/package.json'
+/** The released odgn-ecs adapter and engine, as installed */
+const RELEASED_TS = [
+  'packages/mua-world/node_modules/@odgn/ecs-talk/package.json',
+  'packages/mua-world/node_modules/@odgn/ecs-engine/package.json'
 ];
-const COPIES_MIX = [
-  'packages/odgn_ecs_talk/mix.exs',
-  'packages/odgn_ecs_engine/mix.exs'
-];
+/** Git dependencies, so each is the whole odgn-ecs checkout at the tag */
+const RELEASED_MIX = ['mua_world', 'mua_server'].flatMap(app =>
+  ['odgn_ecs_talk', 'odgn_ecs_engine'].map(
+    lib => `packages/${app}/deps/${lib}/impl/elixir/${lib}/mix.exs`
+  )
+);
 /** A candidate odgn-ecs checkout's, while one is enabled */
 const CANDIDATE_TS = [
   'impl/ts/ecs-talk/package.json',
@@ -106,7 +109,7 @@ const CANDIDATE_MIX = [
   'impl/elixir/odgn_ecs_engine/mix.exs'
 ];
 
-/** The manifests to check: Mua's, the copies there are, and a candidate's */
+/** The manifests to check: Mua's, and the releases' or a candidate's */
 export const manifests = (root: string) => {
   const state = join(root, '.odgn-ecs/state.json');
   const checkout = existsSync(state)
@@ -118,13 +121,15 @@ export const manifests = (root: string) => {
   });
   const ts = [
     ...MUA_TS.map(at(root, '')),
-    ...COPIES_TS.filter(f => existsSync(join(root, f))).map(at(root, '')),
-    ...(checkout ? CANDIDATE_TS.map(at(checkout, 'candidate:')) : [])
+    ...(checkout
+      ? CANDIDATE_TS.map(at(checkout, 'candidate:'))
+      : RELEASED_TS.map(at(root, '')))
   ];
   const mix = [
     ...MUA_MIX.map(at(root, '')),
-    ...COPIES_MIX.filter(f => existsSync(join(root, f))).map(at(root, '')),
-    ...(checkout ? CANDIDATE_MIX.map(at(checkout, 'candidate:')) : [])
+    ...(checkout
+      ? CANDIDATE_MIX.map(at(checkout, 'candidate:'))
+      : RELEASED_MIX.map(at(root, '')))
   ];
   return { checkout, mix, ts };
 };

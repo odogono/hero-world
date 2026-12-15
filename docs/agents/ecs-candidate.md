@@ -1,6 +1,6 @@
 # Testing an unpublished odgn-ecs
 
-Hero World takes its ECS libraries from [odogono/odgn-ecs](https://github.com/odogono/odgn-ecs) ([the plan](https://github.com/odogono/odgn-ecs/blob/main/docs/plans/ecs-extraction.md)). Mua names its 0.1.0 releases: `0.1.0` on npm, `~> 0.1.0` from Hex for the store and EDL, and the `v0.1.0` tag for the adapter and engine. Until those are published, they can't be installed, so work here with a candidate odgn-ecs checkout enabled in their place. Any checkout works, worktrees included:
+Hero World takes its ECS libraries from [odogono/odgn-ecs](https://github.com/odogono/odgn-ecs) ([the plan](https://github.com/odogono/odgn-ecs/blob/main/docs/plans/ecs-extraction.md)). Mua uses its 0.1.0 releases: `0.1.0` on npm, `~> 0.1.0` from Hex for the store and EDL, and the `v0.1.0` tag for the adapter and engine. To try an unpublished change to odgn-ecs here, enable a candidate checkout in their place. Any checkout works, worktrees included:
 
 ```sh
 bun tools/ecs/override.ts enable ~/work/odgn/odgn-ecs   # or any checkout's path
@@ -46,21 +46,6 @@ sh tools/ecs/candidate.sh <checkout>   # the cycle, then Mua's checks on the can
 
 It disables the candidate when it ends. With `--ref <ref> --disposable`, as CI runs it ([`.woodpecker/candidate.yaml`](../../.woodpecker/candidate.yaml)), it clones odgn-ecs at that ref, and deletes the ECS copies from `packages/` before the checks, so nothing can fall back on them. Run that only in a throwaway clone.
 
-## CI and the image, until the release
+## CI and the image
 
-[`tools/ecs/ci-stage.sh`](../../tools/ecs/ci-stage.sh) is what every pipeline runs first, in GitHub Actions and Woodpecker:
-- it clones odgn-ecs at `ODGN_ECS_REF` (`main` by default) into `.odgn-ecs-src`;
-- it enables that checkout;
-- it deletes the old copies, so nothing falls back on them;
-- it reports where everything resolves.
-
-**The image** builds from a disposable context, which [`tools/ecs/docker-context.sh`](../../tools/ecs/docker-context.sh) makes with a candidate enabled. The context is the committed tree, with:
-- the enabled manifests;
-- the candidate's tarballs in `.odgn-ecs/packages`;
-- a copy of its Mix projects in `.odgn-ecs/elixir`.
-
-```sh
-sh tools/ecs/docker-context.sh /tmp/mua-context && docker build -t mua /tmp/mua-context
-```
-
-Once 0.1.0 is published, the cutover drops the staging, regenerates the lockfiles against the releases, and builds the image from the repository again.
+CI and the release image install the releases, as a fresh checkout does. Only [`.woodpecker/candidate.yaml`](../../.woodpecker/candidate.yaml) runs a candidate: odgn-ecs's `main` on PRs that touch the override, or any ref by hand with `ODGN_ECS_REF`. To build an image with a candidate, publish a release first.

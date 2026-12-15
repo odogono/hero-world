@@ -23,14 +23,10 @@ clone:
     image: woodpeckerci/plugin-git:2.10.1
 
 steps:
-  # odgn-ecs's candidate, until its release (tools/ecs/ci-stage.sh)
   - name: install
     image: hero-world-ci:2026-11-06
-    environment:
-      HEX_HOME: /woodpecker-go-cache/${CI_REPO}/hex
     commands:
-      - git config --global --add safe.directory "$PWD"
-      - sh tools/ecs/ci-stage.sh
+      - bun install --frozen-lockfile
 
   - name: mua-client
     image: hero-world-ci:2026-11-06
