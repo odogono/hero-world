@@ -1,5 +1,5 @@
 # The browser journeys in Chromium: the client against the real server (#104),
-# a Local World's Worker (ADR 0023) and the arcade.
+# and a Local World's Worker (ADR 0023).
 when:
   - event: pull_request
     path: &paths
@@ -43,12 +43,5 @@ steps:
     image: hero-world-ci:2026-11-06
     depends_on: [install]
     directory: packages/mua-local
-    commands:
-      - bun run e2e
-
-  - name: arcade
-    image: hero-world-ci:2026-11-06
-    depends_on: [install]
-    directory: packages/arcade
     commands:
       - bun run e2e

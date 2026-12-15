@@ -1,4 +1,4 @@
-import { get, type Eid, type Store } from 'odgn-ecs/store';
+import { get, type Eid, type Store } from '@odgn/ecs/store';
 
 import { location } from '../commands/scope';
 import type { Vocabulary } from '../commands/verbs';

@@ -3,7 +3,8 @@
 import { readFileSync } from 'node:fs';
 
 import { describe, expect, test } from 'bun:test';
-import { createEntity, exists, get, put, query } from 'odgn-ecs/store';
+
+import { createEntity, exists, get, put, query } from '@odgn/ecs/store';
 
 import { recordHomes } from '../host/lifecycle';
 import { join_, start, where } from './mua';

@@ -3,9 +3,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { DatabaseType } from 'odgn-ecs/db';
-import { get } from 'odgn-ecs/store';
-import { createWorld } from 'odgn-ecs/world';
+import { DatabaseType } from '@odgn/ecs/db';
+import { get } from '@odgn/ecs/store';
+import { createWorld } from '@odgn/ecs/world';
 
 import { components, startMuaWorld, type MuaWorld } from '../index';
 

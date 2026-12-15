@@ -5,9 +5,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
-import { DatabaseType } from 'odgn-ecs/db';
-import { get, put, type Eid } from 'odgn-ecs/store';
-import { createWorld } from 'odgn-ecs/world';
+
+import { DatabaseType } from '@odgn/ecs/db';
+import { get, put, type Eid } from '@odgn/ecs/store';
+import { createWorld } from '@odgn/ecs/world';
 
 import {
   MuaWorldError,

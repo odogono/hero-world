@@ -1,4 +1,4 @@
-import { defineComponent, s } from 'odgn-ecs/component';
+import { defineComponent, s } from '@odgn/ecs/component';
 
 /**
  * mua's components, as `MuaWorld.Components` defines them, with

@@ -7,3 +7,4 @@ packages/ecs/generated
 
 # a candidate odgn-ecs checkout, while tools/ecs/override.ts has it enabled
 /.odgn-ecs
+/.odgn-ecs-src

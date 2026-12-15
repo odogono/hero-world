@@ -17,6 +17,7 @@ for i in 1 2; do
   bun tools/ecs/override.ts status
   echo "== cycle $i: disable"
   bun tools/ecs/override.ts disable
+  # the releases resolve again
   bun tools/ecs/override.ts status
   [ "$(snapshot)" = "$before" ] || { echo "FAIL cycle $i: disable didn't restore the tracked files" >&2; git status --short >&2; exit 1; }
   [ ! -e .odgn-ecs ] || { echo "FAIL cycle $i: .odgn-ecs is still there" >&2; exit 1; }

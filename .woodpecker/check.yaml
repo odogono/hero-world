@@ -18,8 +18,12 @@ steps:
     image: hero-world-ci:2026-11-06
     environment:
       CHECK_ELIXIR_SKIP: '1'
+      HEX_HOME: /woodpecker-go-cache/${CI_REPO}/hex
     commands:
+      - git config --global --add safe.directory "$PWD"
       - bun install --frozen-lockfile
+      # Mix fetches odgn-ecs's Elixir releases, which check:northtalk reads
+      - sh tools/elixir/deps.sh
       - bun run check
-      # ecs-talk and the Mix packages use one odgn-talk commit (ADR 0021)
+      # Mua and odgn-ecs's releases use one NorthTalk pairing (ADR 0021)
       - bun run check:northtalk

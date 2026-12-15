@@ -1,4 +1,4 @@
-import { select, type Eid, type Store } from 'odgn-ecs/store';
+import { select, type Eid, type Store } from '@odgn/ecs/store';
 
 import type { Perception } from './perception';
 

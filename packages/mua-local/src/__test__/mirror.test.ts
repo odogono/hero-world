@@ -1,7 +1,8 @@
 // A client's mirror of a Character's Perception (#164), over Bun's sqlite.
 import { describe, expect, test } from 'bun:test';
-import { DatabaseType } from 'odgn-ecs/db';
-import { get, query } from 'odgn-ecs/store';
+
+import { DatabaseType } from '@odgn/ecs/db';
+import { get, query } from '@odgn/ecs/store';
 
 import { mirrorHandler, openMirror, type MirrorSnapshot } from '../mirror';
 

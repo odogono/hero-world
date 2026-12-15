@@ -1,4 +1,4 @@
-import { elements } from 'odgn-ecs-talk';
+import { elements } from '@odgn/ecs-talk';
 import {
   createEntity,
   exists,
@@ -8,7 +8,7 @@ import {
   type Data,
   type Eid,
   type Store
-} from 'odgn-ecs/store';
+} from '@odgn/ecs/store';
 
 /**
  * The places every World has, as `MuaWorld.Places`: Limbo, which holds what

@@ -1,5 +1,5 @@
-import { DatabaseType } from 'odgn-ecs/db';
-import { createWorld } from 'odgn-ecs/world';
+import { DatabaseType } from '@odgn/ecs/db';
+import { createWorld } from '@odgn/ecs/world';
 
 import { components } from '../components';
 

@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { expect, test } from 'bun:test';
-import { readEDL } from 'odgn-ecs/edl';
+
+import { readEDL } from '@odgn/ecs/edl';
 
 const REPO = resolve(import.meta.dir, '../../../..');
 

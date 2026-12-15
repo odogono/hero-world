@@ -5,7 +5,7 @@ import {
   type Data,
   type Eid,
   type Store
-} from 'odgn-ecs/store';
+} from '@odgn/ecs/store';
 
 import type { Reach } from './verbs';
 

@@ -1,4 +1,4 @@
-import { elements, type Data, type Eid, type Store } from 'odgn-ecs/store';
+import { elements, type Data, type Eid, type Store } from '@odgn/ecs/store';
 
 /**
  * What a Character can currently know about the World (see GLOSSARY.md), as

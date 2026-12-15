@@ -1,12 +1,13 @@
 // Saving a Local World as a file, and loading one in its place (#219), with
 // Bun's sqlite on disk in place of the Worker's OPFS.
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { Database } from 'bun:sqlite';
 import { describe, expect, test } from 'bun:test';
-import { DatabaseType, isSqliteFile } from 'odgn-ecs/db';
+
+import { DatabaseType, isSqliteFile } from '@odgn/ecs/db';
 
 import { worldFiles } from '../../scripts/files';
 import { EDL_PATH } from '../files';
@@ -97,6 +98,22 @@ describe('saving and loading a Local World', () => {
     );
     await h.local.receive({ name: 'Bob', type: 'join' });
     expect(room(h.sent)).toBe('The Square');
+  });
+
+  test('loads a save the pre-extraction ECS wrote, and plays on from it', async () => {
+    // Ada joined, opened the crate and went north, before the ECS moved to
+    // odgn-ecs (#338); the baseline it came from is odgn-ecs's now
+    const save = new Uint8Array(
+      readFileSync(join(import.meta.dir, 'fixtures/pre-extraction-save.db'))
+    );
+    const h = host();
+    await h.local.receive({ bytes: save, type: 'load' });
+    expect(last(h.sent, 'loaded')).toEqual({ event: 'loaded' });
+
+    await h.local.receive({ name: 'Ada', type: 'join' });
+    expect(room(h.sent)).toBe('The Square');
+    await h.local.receive({ ref: 1, text: 'south', type: 'command' });
+    expect(room(h.sent)).toBe('Harbour Steps');
   });
 
   test('migrates a save from an older World before it plays', async () => {

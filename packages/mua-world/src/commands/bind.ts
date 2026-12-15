@@ -1,4 +1,4 @@
-import type { Eid, Store } from 'odgn-ecs/store';
+import type { Eid, Store } from '@odgn/ecs/store';
 
 import type { ParsedCommand } from './parser';
 import { elements, inReach, theName, type Candidate } from './scope';

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { get, query } from 'odgn-ecs/store';
+
+import { get, query } from '@odgn/ecs/store';
 
 import { expand, find } from '../exits';
 import { buildWorld } from './world';

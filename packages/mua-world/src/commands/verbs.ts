@@ -1,4 +1,4 @@
-import { get, query, type Data, type Eid, type Store } from 'odgn-ecs/store';
+import { get, query, type Data, type Eid, type Store } from '@odgn/ecs/store';
 
 /**
  * A World's vocabulary, as `MuaWorld.Commands.Verbs` reads it: its Verbs,

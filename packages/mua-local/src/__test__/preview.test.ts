@@ -1,8 +1,9 @@
 // A Preview World (#243), over Bun's sqlite: built from the main World's
 // EDL, or loaded from a subset of a World.
 import { describe, expect, test } from 'bun:test';
-import { DatabaseType } from 'odgn-ecs/db';
-import { get } from 'odgn-ecs/store';
+
+import { DatabaseType } from '@odgn/ecs/db';
+import { get } from '@odgn/ecs/store';
 
 import { worldFiles } from '../../scripts/files';
 import { EDL_PATH } from '../files';

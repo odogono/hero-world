@@ -8,8 +8,8 @@
 //   bun tools/ecs/override.ts disable [--force]
 //
 // `enable` packs the checkout's three npm packages into .odgn-ecs/packages
-// and installs those tarballs in place of the workspace's copies, which it
-// takes out of the workspace. It links .odgn-ecs/elixir to the checkout's
+// and installs those tarballs in place of the releases, with the root's
+// `overrides`. It links .odgn-ecs/elixir to the checkout's
 // Mix projects, which mua_world and mua_server then use for all four
 // libraries. Every change it makes to a manifest is recorded in
 // .odgn-ecs/state.json, with the lockfiles as they were, and `disable`
@@ -35,14 +35,9 @@ export const DIR = '.odgn-ecs';
 const STATE = join(ROOT, DIR, 'state.json');
 
 /** The npm packages odgn-ecs publishes */
-export const PACKAGES = ['odgn-ecs', 'odgn-ecs-talk', 'odgn-ecs-engine'];
-/** The workspace's own copies, which the checkout replaces */
-export const COPIES = [
-  'packages/ecs',
-  'packages/ecs-talk',
-  'packages/ecs-engine',
-  'packages/arcade'
-];
+export const PACKAGES = ['@odgn/ecs', '@odgn/ecs-talk', '@odgn/ecs-engine'];
+/** The file a package is packed in: `@odgn/ecs` 0.1.0 is odgn-ecs-0.1.0.tgz */
+const packedAs = (name: string) => name.replace(/^@/, '').replace('/', '-');
 /** The Mix projects that use the four libraries */
 const MIX = ['packages/mua_world', 'packages/mua_server'];
 const LOCKS = ['bun.lock', ...MIX.map(m => `${m}/mix.lock`)];
@@ -121,25 +116,17 @@ export const revert = (manifests: Map<string, Json>, changes: Change[]) => {
 };
 
 /**
- * What `enable` changes: the root's workspaces leave out the copies, every
- * workspace dependency on a published package names its tarball instead,
- * and the root overrides each one, for the packages' own dependencies on
- * each other. `tarballs` maps each package to its tarball, relative to the
- * root.
+ * What `enable` changes: the root overrides each published package with its
+ * tarball, which every dependency on it then installs, Mua's and the
+ * packages' own on each other. `tarballs` maps each package to its tarball,
+ * relative to the root.
  */
 export const plan = (
   manifests: Map<string, Json>,
-  packageDirs: string[],
   tarballs: Map<string, string>
 ): Change[] => {
   const changes: Change[] = [];
   const root = manifests.get('package.json')!;
-  changes.push({
-    after: packageDirs.filter(d => !COPIES.includes(d)).sort(),
-    before: root.workspaces,
-    file: 'package.json',
-    path: ['workspaces']
-  });
   // each override on its own, in an `overrides` made for them if need be
   if (root.overrides === undefined) {
     changes.push({
@@ -157,24 +144,6 @@ export const plan = (
       file: 'package.json',
       path: ['overrides', name]
     });
-  }
-  for (const dir of packageDirs.filter(d => !COPIES.includes(d))) {
-    const file = `${dir}/package.json`;
-    const manifest = manifests.get(file);
-    for (const field of ['dependencies', 'devDependencies']) {
-      const deps = (manifest?.[field] ?? {}) as Record<string, string>;
-      for (const [name, spec] of Object.entries(deps)) {
-        const tarball = tarballs.get(name);
-        if (tarball && spec.startsWith('workspace:')) {
-          changes.push({
-            after: `file:${relative(dir, tarball)}`,
-            before: spec,
-            file,
-            path: [field, name]
-          });
-        }
-      }
-    }
   }
   return changes;
 };
@@ -260,7 +229,7 @@ const enable = (checkoutArg: string | undefined) => {
   const tarballs = new Map(
     PACKAGES.map(name => {
       const file = tgz.find(
-        f => f.replace(/-\d+\.\d+\.\d+.*\.tgz$/, '') === name
+        f => f.replace(/-\d+\.\d+\.\d+.*\.tgz$/, '') === packedAs(name)
       );
       if (!file) {
         throw new Error(`the checkout packed no ${name}`);
@@ -270,13 +239,10 @@ const enable = (checkoutArg: string | undefined) => {
   );
   symlinkSync(join(checkout, 'impl/elixir'), join(ROOT, DIR, 'elixir'));
 
-  const manifests = new Map(
-    ['package.json', ...packageDirs().map(d => `${d}/package.json`)].map(f => [
-      f,
-      readJson(f)
-    ])
+  const changes = plan(
+    new Map([['package.json', readJson('package.json')]]),
+    tarballs
   );
-  const changes = plan(manifests, packageDirs(), tarballs);
   const state: State = { changes, checkout, commit, locks };
   writeFileSync(STATE, `${JSON.stringify(state, null, 2)}\n`);
   try {
@@ -334,7 +300,7 @@ const disable = ({ force = false } = {}) => {
   rmSync(join(ROOT, DIR), { force: true, recursive: true });
   sh(['bun', 'install', '--frozen-lockfile']);
   mixDeps();
-  console.log('odgn-ecs: disabled; the workspace uses its own copies again');
+  console.log("odgn-ecs: disabled; Hero World uses odgn-ecs's releases again");
   if (kept.length > 0) {
     process.exitCode = 1;
   }
@@ -356,21 +322,40 @@ const resolvedFrom = (name: string, dir: string) => {
   }
 };
 
+/** One odgn_ library in `mix deps`: its version, source and lock */
+export type MixDep = { locked?: string; source: string; version?: string };
+
+/**
+ * The odgn_ libraries in `mix deps` output: `* odgn_ecs 0.1.0 (Hex package)
+ * (mix)`, then `locked at 0.1.0 (odgn_ecs) 444100ba` or `locked at 66bee85
+ * (tag: v0.1.0)`
+ */
+export const mixEntries = (text: string): Record<string, MixDep> => {
+  const found: Record<string, MixDep> = {};
+  for (const [, app, version, source, rest] of text.matchAll(
+    /^\* (odgn_\w+) (?:([^\s(]\S*) )?\(([^)]+)\)[^\n]*\n((?: {2}[^\n]*\n?)*)/gm
+  )) {
+    found[app!] = {
+      locked: /^ {2}locked at (.+)$/m.exec(rest ?? '')?.[1]?.trim(),
+      source: source!,
+      version
+    };
+  }
+  return found;
+};
+
 /**
  * Where each odgn_ library comes from for a Mix project, as `mix deps`
  * reports it: a path, relative to the repository, or what else it names,
  * such as "Hex package"
  */
-const mixPaths = (dir: string): Record<string, string> => {
-  const text = must(['mix', 'deps'], join(ROOT, dir));
-  const found: Record<string, string> = {};
-  for (const [, app, source] of text.matchAll(
-    /^\* (odgn_\w+) (?:[^\s(]\S* )?\(([^)]+)\)/gm
-  )) {
-    const path = resolve(ROOT, dir, source!);
-    found[app!] = existsSync(path)
-      ? relative(ROOT, realpathSync(path))
-      : source!;
+const mixDepsOf = (dir: string): Record<string, MixDep> => {
+  const found = mixEntries(must(['mix', 'deps'], join(ROOT, dir)));
+  for (const dep of Object.values(found)) {
+    const path = resolve(ROOT, dir, dep.source);
+    if (existsSync(path)) {
+      dep.source = relative(ROOT, realpathSync(path));
+    }
   }
   return found;
 };
@@ -378,16 +363,87 @@ const mixPaths = (dir: string): Record<string, string> => {
 /** The four libraries, which each Mix project must take from one place */
 const APPS = ['odgn_ecs', 'odgn_edl', 'odgn_ecs_talk', 'odgn_ecs_engine'];
 
+/**
+ * What is wrong with a released library in a Mix project, if anything: the
+ * store and EDL must come from Hex, the adapter and engine from odgn-ecs's
+ * tag, locked at `version`, and at that version once compiled. `git` and
+ * `version` are the project's `@ecs_git` and `@ecs_version`.
+ */
+export const mixReleaseProblem = (
+  app: string,
+  dep: MixDep | undefined,
+  git: string,
+  version: string
+): string | undefined => {
+  if (!dep) {
+    return 'not in mix deps';
+  }
+  const hex = app === 'odgn_ecs' || app === 'odgn_edl';
+  const source = hex ? 'Hex package' : `${git} - v${version}`;
+  if (dep.source !== source) {
+    return `from ${dep.source}, not ${source}`;
+  }
+  // `mix deps` gives the version only once the library is compiled; the
+  // lock pins it either way
+  if (dep.version !== undefined && dep.version !== version) {
+    return `version ${dep.version}, not ${version}`;
+  }
+  const locked = hex
+    ? dep.locked?.startsWith(`${version} (${app})`)
+    : dep.locked?.endsWith(`(tag: v${version})`);
+  return locked ? undefined : `locked at ${dep.locked ?? 'nothing'}`;
+};
+
+/** A Mix project's `@ecs_git` and `@ecs_version` */
+const ecsRelease = (dir: string) => {
+  const mix = readFileSync(join(ROOT, dir, 'mix.exs'), 'utf8');
+  return {
+    git: /@ecs_git "([^"]+)"/.exec(mix)?.[1] ?? '',
+    version: /@ecs_version "([^"]+)"/.exec(mix)?.[1] ?? ''
+  };
+};
+
+/** What bun.lock resolves `name` to: `@odgn/ecs@0.1.0`, or a local source */
+export const lockedAs = (lock: string, name: string): string | undefined => {
+  // a `packages` entry: `    "@odgn/ecs": ["@odgn/ecs@0.1.0", "", …]`
+  const key = `    ${JSON.stringify(name)}: [`;
+  const line = lock.split('\n').find(l => l.startsWith(key));
+  const first = line && /^"(?:[^"\\]|\\.)*"/.exec(line.slice(key.length));
+  return first ? (JSON.parse(first[0]) as string) : undefined;
+};
+
+/**
+ * What is wrong with a released npm package, if anything: bun.lock must
+ * take it from npm at the version Mua names, and what is installed must be
+ * that package and version
+ */
+export const npmReleaseProblem = (
+  name: string,
+  wanted: string,
+  locked: string | undefined,
+  installed: { name?: unknown; version?: unknown } | undefined
+): string | undefined => {
+  if (locked !== `${name}@${wanted}`) {
+    return locked
+      ? `bun.lock has ${locked}, not ${name}@${wanted} from npm`
+      : 'not in bun.lock';
+  }
+  if (installed?.name !== name || installed.version !== wanted) {
+    return `installed is ${String(installed?.name)}@${String(installed?.version)}, not ${wanted}`;
+  }
+  return undefined;
+};
+
 /** The enabled tarballs, unpacked, by package */
 const unpack = () => {
   const into = mkdtempSync(join(tmpdir(), 'odgn-ecs-tarballs-'));
   const found = new Map<string, string>();
   for (const file of readdirSync(join(ROOT, DIR, 'packages'))) {
     const name = PACKAGES.find(
-      n => file.replace(/-\d+\.\d+\.\d+.*\.tgz$/, '') === n
+      n => file.replace(/-\d+\.\d+\.\d+.*\.tgz$/, '') === packedAs(n)
     );
     if (name) {
-      mkdirSync(join(into, name));
+      mkdirSync(join(into, name), { recursive: true });
       must([
         'tar',
         '-xzf',
@@ -425,7 +481,7 @@ const sameFiles = (tarball: string, installed: string) => {
 
 /**
  * Prints where every ECS dependency resolves, and fails if any resolves to
- * a copy the checkout should replace, or to nothing
+ * the wrong place, or to nothing
  */
 const report = () => {
   const enabled = existsSync(STATE);
@@ -436,37 +492,50 @@ const report = () => {
   console.log(
     enabled
       ? `odgn-ecs: the checkout ${state!.checkout} at ${state!.commit}`
-      : "odgn-ecs: the workspace's own copies"
+      : "odgn-ecs: odgn-ecs's releases"
   );
   let wrong = 0;
+  /** `problem` is true when it's wrong without a reason to give */
   const line = (
     where: string,
     what: string,
     to: string | undefined,
-    ok: boolean
+    problem: string | boolean | undefined
   ) => {
+    const why = typeof problem === 'string' ? ` (${problem})` : '';
     console.log(
-      `  ${ok ? 'ok  ' : 'FAIL'} ${where}: ${what} → ${to ?? 'nothing'}`
+      `  ${problem ? 'FAIL' : 'ok  '} ${where}: ${what} → ${to ?? 'nothing'}${why}`
     );
-    wrong += ok ? 0 : 1;
+    wrong += problem ? 1 : 0;
   };
+  const lock = readFileSync(join(ROOT, 'bun.lock'), 'utf8');
   const unpacked = enabled ? unpack() : undefined;
-  for (const dir of packageDirs().filter(d => !COPIES.includes(d))) {
+  for (const dir of packageDirs()) {
     const deps = { ...(readJson(`${dir}/package.json`).dependencies as Json) };
     for (const name of PACKAGES.filter(n => n in deps)) {
       const to = resolvedFrom(name, dir);
-      const fromCopy = COPIES.some(c => to === c || to?.startsWith(`${c}/`));
-      // enabled, it must be the very tarball: every file the same
-      const ok =
-        to !== undefined &&
-        (enabled ? sameFiles(unpacked!.get(name)!, join(ROOT, to)) : fromCopy);
-      line(dir, name, to, ok);
+      // enabled, it must be the very tarball: every file the same; else the
+      // release bun.lock takes from npm, at the version Mua names
+      const problem =
+        to === undefined ||
+        (enabled
+          ? !sameFiles(unpacked!.get(name)!, join(ROOT, to))
+          : !to.startsWith('node_modules/') ||
+            to.includes(DIR) ||
+            npmReleaseProblem(
+              name,
+              String(deps[name]),
+              lockedAs(lock, name),
+              readJson(`${to}/package.json`)
+            ));
+      line(dir, name, to, problem);
     }
   }
   for (const dir of MIX) {
-    const paths = mixPaths(dir);
+    const found = mixDepsOf(dir);
+    const { git, version } = ecsRelease(dir);
     for (const app of APPS) {
-      const to = paths[app];
+      const to = found[app]?.source;
       const inCheckout =
         to !== undefined &&
         elixir !== undefined &&
@@ -475,7 +544,7 @@ const report = () => {
         dir,
         app,
         to,
-        enabled ? inCheckout : to?.startsWith('packages/') === true
+        enabled ? !inCheckout : mixReleaseProblem(app, found[app], git, version)
       );
     }
   }

@@ -1,73 +1,49 @@
 import { expect, test } from 'bun:test';
 
-import { apply, plan, revert } from './override';
+import {
+  apply,
+  lockedAs,
+  mixEntries,
+  mixReleaseProblem,
+  npmReleaseProblem,
+  plan,
+  revert
+} from './override';
 
 type Json = Record<string, unknown>;
 
-const DIRS = [
-  'packages/ecs',
-  'packages/ecs-talk',
-  'packages/ecs-engine',
-  'packages/arcade',
-  'packages/mua-world',
-  'packages/mua-local',
-  'packages/mua_client'
-];
-
 const TARBALLS = new Map([
-  ['odgn-ecs', '.odgn-ecs/packages/odgn-ecs-0.1.0.tgz'],
-  ['odgn-ecs-talk', '.odgn-ecs/packages/odgn-ecs-talk-0.1.0.tgz'],
-  ['odgn-ecs-engine', '.odgn-ecs/packages/odgn-ecs-engine-0.1.0.tgz']
+  ['@odgn/ecs', '.odgn-ecs/packages/odgn-ecs-0.1.0.tgz'],
+  ['@odgn/ecs-talk', '.odgn-ecs/packages/odgn-ecs-talk-0.1.0.tgz'],
+  ['@odgn/ecs-engine', '.odgn-ecs/packages/odgn-ecs-engine-0.1.0.tgz']
 ]);
 
 const manifests = () =>
   new Map<string, Json>([
-    ['package.json', { name: 'hero-world', workspaces: ['packages/*'] }],
     [
-      'packages/mua-world/package.json',
+      'package.json',
       {
-        dependencies: {
-          '@northtalk/ts': '0.7.0',
-          'odgn-ecs': 'workspace:*',
-          'odgn-ecs-engine': 'workspace:*',
-          'odgn-ecs-talk': 'workspace:*'
-        },
-        name: 'mua-world'
+        name: 'hero-world',
+        workspaces: ['packages/mua-local', 'packages/mua-world']
       }
-    ],
-    [
-      'packages/mua-local/package.json',
-      {
-        dependencies: { 'mua-world': 'workspace:*', 'odgn-ecs': 'workspace:*' },
-        name: 'mua-local'
-      }
-    ],
-    [
-      'packages/mua_client/package.json',
-      { dependencies: { 'mua-local': 'workspace:*' }, name: 'mua-client' }
     ]
   ]);
 
 const text = (m: Map<string, Json>) => JSON.stringify([...m]);
 
-test('enable leaves the copies out of the workspace and names the tarballs, by relative paths', () => {
+test('enable overrides each release with its tarball, by a relative path', () => {
   const m = manifests();
-  apply(m, plan(m, DIRS, TARBALLS));
+  apply(m, plan(m, TARBALLS));
 
+  expect(m.get('package.json')!.overrides).toEqual({
+    '@odgn/ecs': 'file:./.odgn-ecs/packages/odgn-ecs-0.1.0.tgz',
+    '@odgn/ecs-engine': 'file:./.odgn-ecs/packages/odgn-ecs-engine-0.1.0.tgz',
+    '@odgn/ecs-talk': 'file:./.odgn-ecs/packages/odgn-ecs-talk-0.1.0.tgz'
+  });
   expect(m.get('package.json')!.workspaces).toEqual([
     'packages/mua-local',
-    'packages/mua-world',
-    'packages/mua_client'
+    'packages/mua-world'
   ]);
-  expect(m.get('package.json')!.overrides).toEqual({
-    'odgn-ecs': 'file:./.odgn-ecs/packages/odgn-ecs-0.1.0.tgz',
-    'odgn-ecs-engine': 'file:./.odgn-ecs/packages/odgn-ecs-engine-0.1.0.tgz',
-    'odgn-ecs-talk': 'file:./.odgn-ecs/packages/odgn-ecs-talk-0.1.0.tgz'
-  });
-  expect(m.get('packages/mua-local/package.json')!.dependencies).toEqual({
-    'mua-world': 'workspace:*',
-    'odgn-ecs': 'file:../../.odgn-ecs/packages/odgn-ecs-0.1.0.tgz'
-  });
   expect(text(m)).not.toContain('/Users/');
 });
 
@@ -75,7 +51,7 @@ test('enable then disable, twice, gives the manifests back as they were', () => 
   const m = manifests();
   const original = text(m);
   for (let i = 0; i < 2; i++) {
-    const changes = plan(m, DIRS, TARBALLS);
+    const changes = plan(m, TARBALLS);
     apply(m, changes);
     expect(text(m)).not.toBe(original);
     expect(revert(m, changes)).toEqual([]);
@@ -85,28 +61,21 @@ test('enable then disable, twice, gives the manifests back as they were', () => 
 
 test('disable keeps edits made while enabled, and reports a value it would undo', () => {
   const m = manifests();
-  const changes = plan(m, DIRS, TARBALLS);
+  const changes = plan(m, TARBALLS);
   apply(m, changes);
-  const world = m.get('packages/mua-world/package.json')!;
+  const root = m.get('package.json')!;
   // an unrelated edit, and one to a value enable set
-  (world.dependencies as Json)['three'] = '0.180.0';
-  (world.dependencies as Json)['odgn-ecs-talk'] = '0.2.0';
+  root.private = true;
+  (root.overrides as Json)['@odgn/ecs-talk'] = '0.2.0';
 
   const kept = revert(m, changes);
 
-  expect(kept.map(c => c.path.join('.'))).toEqual([
-    'dependencies.odgn-ecs-talk'
-  ]);
-  expect(world.dependencies).toEqual({
-    '@northtalk/ts': '0.7.0',
-    'odgn-ecs': 'workspace:*',
-    'odgn-ecs-engine': 'workspace:*',
-    'odgn-ecs-talk': '0.2.0',
-    three: '0.180.0'
-  });
-  expect(m.get('package.json')).toEqual({
+  expect(kept.map(c => c.path.join('.'))).toEqual(['overrides.@odgn/ecs-talk']);
+  expect(root).toEqual({
     name: 'hero-world',
-    workspaces: ['packages/*']
+    overrides: { '@odgn/ecs-talk': '0.2.0' },
+    private: true,
+    workspaces: ['packages/mua-local', 'packages/mua-world']
   });
 });
 
@@ -117,9 +86,9 @@ test('disable takes out only its own overrides, keeping one added meanwhile', ()
       m.get('package.json')!.overrides = { ...before };
     }
     // as state.json holds them
-    const changes = JSON.parse(
-      JSON.stringify(plan(m, DIRS, TARBALLS))
-    ) as ReturnType<typeof plan>;
+    const changes = JSON.parse(JSON.stringify(plan(m, TARBALLS))) as ReturnType<
+      typeof plan
+    >;
     apply(m, changes);
     (m.get('package.json')!.overrides as Json)['added'] = '2.0.0';
 
@@ -133,8 +102,131 @@ test('disable takes out only its own overrides, keeping one added meanwhile', ()
 
 test("disable removes the overrides it made, once they're empty", () => {
   const m = manifests();
-  const changes = plan(m, DIRS, TARBALLS);
+  const changes = plan(m, TARBALLS);
   apply(m, changes);
   revert(m, changes);
   expect('overrides' in m.get('package.json')!).toBe(false);
+});
+
+const LOCK = `{
+  "workspaces": {
+    "packages/mua-world": {
+      "dependencies": {
+        "@odgn/ecs": "0.1.0",
+      },
+    },
+  },
+  "packages": {
+    "@odgn/ecs": ["@odgn/ecs@0.1.0", "", {}, "sha512-x"],
+
+    "@odgn/ecs-talk": ["@odgn/ecs-talk@file:.odgn-ecs/packages/odgn-ecs-talk-0.1.0.tgz", {}],
+  }
+}`;
+
+test('reads what bun.lock resolves a package to', () => {
+  expect(lockedAs(LOCK, '@odgn/ecs')).toBe('@odgn/ecs@0.1.0');
+  expect(lockedAs(LOCK, '@odgn/ecs-talk')).toBe(
+    '@odgn/ecs-talk@file:.odgn-ecs/packages/odgn-ecs-talk-0.1.0.tgz'
+  );
+  expect(lockedAs(LOCK, '@odgn/ecs-engine')).toBeUndefined();
+});
+
+test('a released npm package must be locked from npm and installed at its version', () => {
+  const release = { name: '@odgn/ecs', version: '0.1.0' };
+  expect(
+    npmReleaseProblem('@odgn/ecs', '0.1.0', '@odgn/ecs@0.1.0', release)
+  ).toBeUndefined();
+  // another version installed, though the lock and the path say 0.1.0
+  expect(
+    npmReleaseProblem('@odgn/ecs', '0.1.0', '@odgn/ecs@0.1.0', {
+      name: '@odgn/ecs',
+      version: '0.2.0-local'
+    })
+  ).toBe('installed is @odgn/ecs@0.2.0-local, not 0.1.0');
+  expect(
+    npmReleaseProblem('@odgn/ecs', '0.1.0', '@odgn/ecs@0.1.0', {
+      name: 'odgn-ecs',
+      version: '0.1.0'
+    })
+  ).toBe('installed is odgn-ecs@0.1.0, not 0.1.0');
+  // a local source left in the lock
+  expect(
+    npmReleaseProblem(
+      '@odgn/ecs-talk',
+      '0.1.0',
+      lockedAs(LOCK, '@odgn/ecs-talk'),
+      { name: '@odgn/ecs-talk', version: '0.1.0' }
+    )
+  ).toContain('bun.lock has @odgn/ecs-talk@file:');
+  expect(
+    npmReleaseProblem('@odgn/ecs-engine', '0.1.0', undefined, undefined)
+  ).toBe('not in bun.lock');
+});
+
+const MIX_DEPS = `* odgn_ecs 0.1.0 (Hex package) (mix)
+  locked at 0.1.0 (odgn_ecs) 444100ba
+  ok
+* odgn_ecs_talk 0.1.0 (https://github.com/odogono/odgn-ecs.git - v0.1.0) (mix)
+  locked at 66bee85 (tag: v0.1.0)
+  ok
+* odgn_edl 0.2.0-dev (../../odgn-ecs/impl/elixir/odgn_edl) (mix)
+  ok
+`;
+const GIT = 'https://github.com/odogono/odgn-ecs.git';
+
+test('a released Mix library must come from Hex or the tag, at its version and locked there', () => {
+  const found = mixEntries(MIX_DEPS);
+  expect(found.odgn_ecs).toEqual({
+    locked: '0.1.0 (odgn_ecs) 444100ba',
+    source: 'Hex package',
+    version: '0.1.0'
+  });
+  expect(
+    mixReleaseProblem('odgn_ecs', found.odgn_ecs, GIT, '0.1.0')
+  ).toBeUndefined();
+  expect(
+    mixReleaseProblem('odgn_ecs_talk', found.odgn_ecs_talk, GIT, '0.1.0')
+  ).toBeUndefined();
+  expect(mixReleaseProblem('odgn_edl', found.odgn_edl, GIT, '0.1.0')).toBe(
+    'from ../../odgn-ecs/impl/elixir/odgn_edl, not Hex package'
+  );
+  expect(
+    mixReleaseProblem(
+      'odgn_ecs',
+      { ...found.odgn_ecs!, version: '0.2.0' },
+      GIT,
+      '0.1.0'
+    )
+  ).toBe('version 0.2.0, not 0.1.0');
+  // not compiled yet, so no version: the lock decides
+  expect(
+    mixReleaseProblem(
+      'odgn_ecs',
+      { ...found.odgn_ecs!, version: undefined },
+      GIT,
+      '0.1.0'
+    )
+  ).toBeUndefined();
+  expect(
+    mixReleaseProblem(
+      'odgn_ecs_talk',
+      {
+        locked: '1234abc (tag: v0.2.0)',
+        source: `${GIT} - v0.1.0`
+      },
+      GIT,
+      '0.1.0'
+    )
+  ).toBe('locked at 1234abc (tag: v0.2.0)');
+  expect(
+    mixReleaseProblem(
+      'odgn_ecs',
+      { ...found.odgn_ecs!, locked: undefined },
+      GIT,
+      '0.1.0'
+    )
+  ).toBe('locked at nothing');
+  expect(mixReleaseProblem('odgn_ecs_engine', undefined, GIT, '0.1.0')).toBe(
+    'not in mix deps'
+  );
 });

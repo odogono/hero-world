@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
-import { DatabaseType } from 'odgn-ecs/db';
+
+import { DatabaseType } from '@odgn/ecs/db';
 
 import { worldFiles, worldPictures } from '../../scripts/files';
 import { EDL_PATH } from '../files';

@@ -29,16 +29,26 @@ defmodule MuaWorld.MixProject do
     ]
   end
 
-  # The ECS libraries: Hero World's own copies, or, while
-  # `bun tools/ecs/override.ts enable` has linked an odgn-ecs checkout at
-  # .odgn-ecs/elixir, that checkout's. They override the libraries' own
-  # declarations of each other, which name their releases
-  # (docs/agents/ecs-candidate.md).
+  # The ECS libraries, as odgn-ecs releases them: the store and EDL from Hex,
+  # the adapter and engine from the release tag, until NorthTalk is on Hex.
+  # While `bun tools/ecs/override.ts enable` has linked an odgn-ecs checkout
+  # at .odgn-ecs/elixir, that checkout's instead, overriding the libraries'
+  # own declarations of each other (docs/agents/ecs-candidate.md).
+  @ecs_version "0.1.0"
+  @ecs_git "https://github.com/odogono/odgn-ecs.git"
+
   defp ecs(app) do
     candidate = Path.expand("../../.odgn-ecs/elixir", __DIR__)
 
-    if File.dir?(candidate),
-      do: {app, path: Path.join(candidate, Atom.to_string(app)), override: true},
-      else: {app, path: "../#{app}"}
+    cond do
+      File.dir?(candidate) ->
+        {app, path: Path.join(candidate, Atom.to_string(app)), override: true}
+
+      app in [:odgn_ecs, :odgn_edl] ->
+        {app, "~> #{@ecs_version}"}
+
+      true ->
+        {app, git: @ecs_git, tag: "v#{@ecs_version}", subdir: "impl/elixir/#{app}"}
+    end
   end
 end

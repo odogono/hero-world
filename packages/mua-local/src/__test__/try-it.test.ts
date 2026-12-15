@@ -1,8 +1,9 @@
 // Try it (#259): a builder's composition, tried out in a World built from
 // the base EDL and their mirror, never the server's World.
 import { describe, expect, test } from 'bun:test';
-import { DatabaseType } from 'odgn-ecs/db';
-import { get } from 'odgn-ecs/store';
+
+import { DatabaseType } from '@odgn/ecs/db';
+import { get } from '@odgn/ecs/store';
 
 import { worldFiles } from '../../scripts/files';
 import { openLocalWorld } from '../local';

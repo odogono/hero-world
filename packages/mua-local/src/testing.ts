@@ -4,7 +4,7 @@
  * and a mirror's Worker (#314). Nothing ticks the host: tests call `tick`
  * themselves.
  */
-import { DatabaseType } from 'odgn-ecs/db';
+import { DatabaseType } from '@odgn/ecs/db';
 
 import { worldFiles, worldPictures } from '../scripts/files';
 import { serve, type WorkerLike } from './endpoint';

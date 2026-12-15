@@ -1,5 +1,5 @@
-import { elements } from 'odgn-ecs-talk';
-import { get, select, type Data, type Eid, type Store } from 'odgn-ecs/store';
+import { elements } from '@odgn/ecs-talk';
+import { get, select, type Data, type Eid, type Store } from '@odgn/ecs/store';
 
 /**
  * What a Character can see, for clients to show beside the text, as

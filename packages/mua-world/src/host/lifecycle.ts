@@ -1,5 +1,5 @@
-import { scheduleTimer, timersOf, type Timer } from 'odgn-ecs-engine';
-import { get, put, query, remove, type Eid, type Store } from 'odgn-ecs/store';
+import { scheduleTimer, timersOf, type Timer } from '@odgn/ecs-engine';
+import { get, put, query, remove, type Eid, type Store } from '@odgn/ecs/store';
 
 /**
  * Homes and mua's own timers, as `MuaWorld.Lifecycle`. Every located thing
