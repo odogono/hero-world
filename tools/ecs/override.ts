@@ -8,8 +8,8 @@
 //   bun tools/ecs/override.ts disable [--force]
 //
 // `enable` packs the checkout's three npm packages into .odgn-ecs/packages
-// and installs those tarballs in place of the workspace's copies, which it
-// takes out of the workspace. It links .odgn-ecs/elixir to the checkout's
+// and installs those tarballs in place of the releases, with the root's
+// `overrides`. It links .odgn-ecs/elixir to the checkout's
 // Mix projects, which mua_world and mua_server then use for all four
 // libraries. Every change it makes to a manifest is recorded in
 // .odgn-ecs/state.json, with the lockfiles as they were, and `disable`
@@ -38,13 +38,6 @@ const STATE = join(ROOT, DIR, 'state.json');
 export const PACKAGES = ['@odgn/ecs', '@odgn/ecs-talk', '@odgn/ecs-engine'];
 /** The file a package is packed in: `@odgn/ecs` 0.1.0 is odgn-ecs-0.1.0.tgz */
 const packedAs = (name: string) => name.replace(/^@/, '').replace('/', '-');
-/** The workspace's own copies, which the checkout replaces */
-export const COPIES = [
-  'packages/ecs',
-  'packages/ecs-talk',
-  'packages/ecs-engine',
-  'packages/arcade'
-];
 /** The Mix projects that use the four libraries */
 const MIX = ['packages/mua_world', 'packages/mua_server'];
 const LOCKS = ['bun.lock', ...MIX.map(m => `${m}/mix.lock`)];
@@ -123,25 +116,17 @@ export const revert = (manifests: Map<string, Json>, changes: Change[]) => {
 };
 
 /**
- * What `enable` changes: the root's workspaces leave out the copies, every
- * workspace dependency on a published package names its tarball instead,
- * and the root overrides each one, for the packages' own dependencies on
- * each other. `tarballs` maps each package to its tarball, relative to the
- * root.
+ * What `enable` changes: the root overrides each published package with its
+ * tarball, which every dependency on it then installs, Mua's and the
+ * packages' own on each other. `tarballs` maps each package to its tarball,
+ * relative to the root.
  */
 export const plan = (
   manifests: Map<string, Json>,
-  packageDirs: string[],
   tarballs: Map<string, string>
 ): Change[] => {
   const changes: Change[] = [];
   const root = manifests.get('package.json')!;
-  changes.push({
-    after: packageDirs.filter(d => !COPIES.includes(d)).sort(),
-    before: root.workspaces,
-    file: 'package.json',
-    path: ['workspaces']
-  });
   // each override on its own, in an `overrides` made for them if need be
   if (root.overrides === undefined) {
     changes.push({
@@ -160,35 +145,7 @@ export const plan = (
       path: ['overrides', name]
     });
   }
-  for (const dir of packageDirs.filter(d => !COPIES.includes(d))) {
-    const file = `${dir}/package.json`;
-    const manifest = manifests.get(file);
-    for (const field of ['dependencies', 'devDependencies']) {
-      const deps = (manifest?.[field] ?? {}) as Record<string, string>;
-      for (const [name, spec] of Object.entries(deps)) {
-        const tarball = tarballs.get(name);
-        if (tarball && spec.startsWith('workspace:')) {
-          changes.push({
-            after: `file:${relative(dir, tarball)}`,
-            before: spec,
-            file,
-            path: [field, name]
-          });
-        }
-      }
-    }
-  }
   return changes;
-};
-
-/**
- * Whether Mua names its ECS as the workspace's copies, rather than as
- * odgn-ecs's releases from the registries, once it has switched
- */
-const namesCopies = () => {
-  const deps = readJson('packages/mua-world/package.json').dependencies as Json;
-  // the copies are named odgn-ecs; the releases @odgn/ecs
-  return String(deps['@odgn/ecs'] ?? deps['odgn-ecs']).startsWith('workspace:');
 };
 
 // -- Doing it ------------------------------------------------------------------------
@@ -282,13 +239,10 @@ const enable = (checkoutArg: string | undefined) => {
   );
   symlinkSync(join(checkout, 'impl/elixir'), join(ROOT, DIR, 'elixir'));
 
-  const manifests = new Map(
-    ['package.json', ...packageDirs().map(d => `${d}/package.json`)].map(f => [
-      f,
-      readJson(f)
-    ])
+  const changes = plan(
+    new Map([['package.json', readJson('package.json')]]),
+    tarballs
   );
-  const changes = plan(manifests, packageDirs(), tarballs);
   const state: State = { changes, checkout, commit, locks };
   writeFileSync(STATE, `${JSON.stringify(state, null, 2)}\n`);
   try {
@@ -344,26 +298,9 @@ const disable = ({ force = false } = {}) => {
     writeFileSync(join(ROOT, file), text);
   }
   rmSync(join(ROOT, DIR), { force: true, recursive: true });
-  try {
-    sh(['bun', 'install', '--frozen-lockfile']);
-    mixDeps();
-  } catch (error) {
-    // Once Mua names odgn-ecs's releases, they can't be installed until
-    // they are published; the tracked files are back as they were either way
-    if (namesCopies()) {
-      throw error;
-    }
-    console.error(
-      "odgn-ecs: disabled, but odgn-ecs's releases couldn't be installed. " +
-        'Until they are published, enable a candidate to work on this branch.'
-    );
-    return;
-  }
-  console.log(
-    namesCopies()
-      ? 'odgn-ecs: disabled; the workspace uses its own copies again'
-      : "odgn-ecs: disabled; Hero World uses odgn-ecs's releases again"
-  );
+  sh(['bun', 'install', '--frozen-lockfile']);
+  mixDeps();
+  console.log("odgn-ecs: disabled; Hero World uses odgn-ecs's releases again");
   if (kept.length > 0) {
     process.exitCode = 1;
   }
@@ -468,7 +405,7 @@ const sameFiles = (tarball: string, installed: string) => {
 
 /**
  * Prints where every ECS dependency resolves, and fails if any resolves to
- * a copy the checkout should replace, or to nothing
+ * the wrong place, or to nothing
  */
 const report = () => {
   const enabled = existsSync(STATE);
@@ -476,15 +413,10 @@ const report = () => {
     ? (JSON.parse(readFileSync(STATE, 'utf8')) as State)
     : undefined;
   const elixir = enabled ? realpathSync(join(ROOT, DIR, 'elixir')) : undefined;
-  // Mua names its ECS as workspace copies, or as releases from the
-  // registries once it has switched to odgn-ecs
-  const copies = namesCopies();
   console.log(
     enabled
       ? `odgn-ecs: the checkout ${state!.checkout} at ${state!.commit}`
-      : copies
-        ? "odgn-ecs: the workspace's own copies"
-        : "odgn-ecs: odgn-ecs's releases"
+      : "odgn-ecs: odgn-ecs's releases"
   );
   let wrong = 0;
   const line = (
@@ -499,19 +431,16 @@ const report = () => {
     wrong += ok ? 0 : 1;
   };
   const unpacked = enabled ? unpack() : undefined;
-  for (const dir of packageDirs().filter(d => !COPIES.includes(d))) {
+  for (const dir of packageDirs()) {
     const deps = { ...(readJson(`${dir}/package.json`).dependencies as Json) };
     for (const name of PACKAGES.filter(n => n in deps)) {
       const to = resolvedFrom(name, dir);
-      const fromCopy = COPIES.some(c => to === c || to?.startsWith(`${c}/`));
       // enabled, it must be the very tarball: every file the same
       const ok =
         to !== undefined &&
         (enabled
           ? sameFiles(unpacked!.get(name)!, join(ROOT, to))
-          : copies
-            ? fromCopy
-            : to.startsWith('node_modules/') && !to.includes(DIR));
+          : to.startsWith('node_modules/') && !to.includes(DIR));
       line(dir, name, to, ok);
     }
   }
@@ -523,16 +452,7 @@ const report = () => {
         to !== undefined &&
         elixir !== undefined &&
         join(ROOT, to).startsWith(`${elixir}/`);
-      line(
-        dir,
-        app,
-        to,
-        enabled
-          ? inCheckout
-          : copies
-            ? to?.startsWith('packages/odgn_') === true
-            : to === releasedFrom(dir, app)
-      );
+      line(dir, app, to, enabled ? inCheckout : to === releasedFrom(dir, app));
     }
   }
   if (wrong > 0) {

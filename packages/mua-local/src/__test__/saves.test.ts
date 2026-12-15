@@ -101,14 +101,10 @@ describe('saving and loading a Local World', () => {
   });
 
   test('loads a save the pre-extraction ECS wrote, and plays on from it', async () => {
-    // spec/ecs-baseline: Ada joined, opened the crate and went north (#338)
+    // Ada joined, opened the crate and went north, before the ECS moved to
+    // odgn-ecs (#338); the baseline it came from is odgn-ecs's now
     const save = new Uint8Array(
-      readFileSync(
-        join(
-          import.meta.dir,
-          '../../../../spec/ecs-baseline/worlds/mua-local-save.db'
-        )
-      )
+      readFileSync(join(import.meta.dir, 'fixtures/pre-extraction-save.db'))
     );
     const h = host();
     await h.local.receive({ bytes: save, type: 'load' });

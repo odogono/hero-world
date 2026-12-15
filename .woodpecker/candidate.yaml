@@ -1,7 +1,7 @@
 # Hero World against an unpublished odgn-ecs (docs/agents/ecs-candidate.md):
 # clones odgn-ecs at ODGN_ECS_REF (main by default), enables and disables it
-# twice, then enables it with the ECS copies deleted, reports where each
-# dependency resolves, and runs Mua's checks on it. Runs on PRs that touch
+# twice, then enables it, reports where each dependency resolves, and runs
+# Mua's checks on it. Runs on PRs that touch
 # the override, and by hand with ODGN_ECS_REF set to try another candidate.
 when:
   - event: pull_request

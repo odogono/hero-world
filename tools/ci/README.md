@@ -13,8 +13,10 @@ itself; then `ci.yml` goes.
   `check:northtalk`.
 - `.woodpecker/elixir.yaml` runs each Mix package as a parallel step: deps,
   format, a warnings-as-errors compile and the tests.
-- `.woodpecker/e2e.yaml` runs the Playwright journeys of `mua_client`,
-  `mua-local` and `arcade`.
+- `.woodpecker/e2e.yaml` runs the Playwright journeys of `mua_client` and
+  `mua-local`.
+- `.woodpecker/candidate.yaml` runs Mua's checks on an unpublished odgn-ecs
+  ([ecs-candidate.md](../../docs/agents/ecs-candidate.md)).
 
 The release image's `docker build` stays on GitHub Actions: Woodpecker's steps
 have no Docker daemon.

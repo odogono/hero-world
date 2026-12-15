@@ -11,8 +11,6 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 sh "$root/tools/elixir/deps.sh"
 for dir in "$root"/packages/*/; do
   [ -f "$dir/mix.exs" ] || continue
-  # the ECS libraries come from odgn-ecs (docs/agents/ecs-candidate.md)
-  case "$(basename "$dir")" in odgn_*) continue ;; esac
   name=$(basename "$dir")
   echo "== $name" >&2
   (

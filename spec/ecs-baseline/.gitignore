@@ -1,2 +1,0 @@
-# The baseline Worlds are fixtures (README.md), unlike the *.db the root ignores
-!worlds/*.db
