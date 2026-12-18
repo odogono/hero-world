@@ -16,7 +16,15 @@ import {
   type CreateDatabaseOptions
 } from '@odgn/ecs-sqlite';
 import { isEDLBuilt, isEDLChanged, migrateEDL } from '@odgn/ecs/edl';
-import { closeStore, get, put, type Eid } from '@odgn/ecs/store';
+import {
+  begin,
+  closeStore,
+  commit,
+  get,
+  put,
+  rollback,
+  type Eid
+} from '@odgn/ecs/store';
 import { createWorld } from '@odgn/ecs/world';
 
 import { EDL_PATH, SCRIPTS_DIR, reader, type WorldFiles } from './files';
@@ -98,12 +106,22 @@ export const openLocalWorld = async (options: LocalWorldOptions) => {
     closeStore(world.store);
     throw new Error('That file is not a saved World');
   }
-  if (!isEDLBuilt(world)) {
-    world.executeEDL(edl, read);
-  } else if (isEDLChanged(world, edl, read)) {
-    migrateEDL(world, edl, read);
+  const db = sqliteDb(world.store);
+  begin(world.store);
+  try {
+    if (!isEDLBuilt(world)) {
+      world.executeEDL(edl, read);
+    } else if (isEDLChanged(world, edl, read)) {
+      migrateEDL(world, edl, read);
+    }
+    world.flush();
+    db.exec(LOCAL_SCHEMA);
+    commit(world.store);
+  } catch (error) {
+    rollback(world.store);
+    closeStore(world.store);
+    throw error;
   }
-  world.flush();
 
   const mua: MuaWorld = await startMuaWorld(world, {
     clock: options.clock,
@@ -114,8 +132,6 @@ export const openLocalWorld = async (options: LocalWorldOptions) => {
     startingRoom: options.startingRoom ?? 'harbour_steps'
   });
   const { store } = mua;
-  const db = sqliteDb(store);
-  db.exec(LOCAL_SCHEMA);
   const stored = (key: string) =>
     (
       db.query('SELECT value FROM mua_local WHERE key = ?1', [key]) as {

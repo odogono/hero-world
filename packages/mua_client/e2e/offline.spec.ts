@@ -5,9 +5,10 @@ import { play, transcript } from './helpers';
 // Playing offline (ADR 0023): the main World runs in a Web Worker in this
 // browser, with no sign-in, and a reload plays on where it left off.
 
-// A Local World can take ~20s to start (sqlite-wasm and NorthTalk) on a
-// slower CI machine, such as the Woodpecker agent on taito
-const starting = { timeout: 30_000 };
+// A Local World can take ~25-40s to start (sqlite-wasm in OPFS and NorthTalk)
+// on a slower CI machine under load, such as the Woodpecker agent on taito
+const starting = { timeout: 60_000 };
+test.setTimeout(120_000);
 
 test('plays a Local World offline, and a reload plays on', async ({
   browser
