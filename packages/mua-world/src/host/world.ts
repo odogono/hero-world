@@ -341,29 +341,40 @@ export const startMuaWorld = async (
   }
   const { limbo, system } = places;
 
-  const talk = createEcsTalk(world, {
-    capabilities: [
-      timerCapability(store),
-      muaCapability(store, notices, pictures)
-    ],
-    limits: options.limits,
-    onShow: (eid, line) => tell(store, eid, line)
-  });
-  for (const [name, path] of libraryFiles(
-    vocabulary,
-    roots,
-    options.edlPath ?? '.'
-  )) {
-    talk.addLibrary(name, options.readFile(path!));
+  // Binding every entity Handle and loading Scripts walks EDL lineage
+  // thousands of times; holding one transaction avoids per-query lock
+  // roundtrips on OPFS SQLite.
+  begin(store);
+  let talk: ReturnType<typeof createEcsTalk>;
+  try {
+    talk = createEcsTalk(world, {
+      capabilities: [
+        timerCapability(store),
+        muaCapability(store, notices, pictures)
+      ],
+      limits: options.limits,
+      onShow: (eid, line) => tell(store, eid, line)
+    });
+    for (const [name, path] of libraryFiles(
+      vocabulary,
+      roots,
+      options.edlPath ?? '.'
+    )) {
+      talk.addLibrary(name, options.readFile(path!));
+    }
+    for (const [name, path] of serviceFiles(
+      vocabulary,
+      roots,
+      options.edlPath ?? '.'
+    )) {
+      talk.loadServiceScript(name, options.readFile(path!));
+    }
+    talk.loadScripts(options.readFile);
+    commit(store);
+  } catch (error) {
+    rollback(store);
+    throw error;
   }
-  for (const [name, path] of serviceFiles(
-    vocabulary,
-    roots,
-    options.edlPath ?? '.'
-  )) {
-    talk.loadServiceScript(name, options.readFile(path!));
-  }
-  talk.loadScripts(options.readFile);
 
   const systemValue = () => talk.handle(system).value;
 
