@@ -1244,6 +1244,8 @@ defmodule MuaWorld do
 
     asked =
       Request.ask(state.step, fn ->
+        # odgn-ecs 0.4.0 keeps Entity IDs increasing until the Store closes, so
+        # a rolled-back entity's retired Handle won't collide with the next creation
         {:ok, thing} = OdgnEcs.create(world)
 
         delivery = %Delivery{
@@ -1266,14 +1268,17 @@ defmodule MuaWorld do
   # carries out, replying the count as for a placed thing
   defp put_away_thing(state, actor, thing, verb) do
     talk = state.talk
-    thing_handle = if OdgnEcs.exists?(state.world, thing), do: OdgnEcsTalk.handle(talk, thing)
 
     asked =
       Request.ask(state.step, fn ->
         delivery = %Delivery{
           to: {:service, "build"},
           message: "putAway",
-          args: [thing_handle, verb, OdgnEcsTalk.handle(talk, actor)]
+          args: [
+            handle_if_exists(state.world, talk, thing),
+            verb,
+            OdgnEcsTalk.handle(talk, actor)
+          ]
         }
 
         {:ok, delivery, &placed_reply(thing, &1)}
@@ -1321,16 +1326,20 @@ defmodule MuaWorld do
         do: {name, data}
   end
 
+  defp handle_if_exists(world, talk, eid),
+    do: if(OdgnEcs.exists?(world, eid), do: OdgnEcsTalk.handle(talk, eid))
+
   # An edit to a placed thing, which the `build` Service checks and writes
   defp save_edit(state, actor, thing, patch) do
     talk = state.talk
-    thing_handle = if OdgnEcs.exists?(state.world, thing), do: OdgnEcsTalk.handle(talk, thing)
 
-    args = [
-      thing_handle,
-      OdgnEcsTalk.Values.to_value(patch),
-      OdgnEcsTalk.Values.to_value(composition(state.world, thing))
-    ]
+    args = fn ->
+      [
+        handle_if_exists(state.world, talk, thing),
+        OdgnEcsTalk.Values.to_value(patch),
+        OdgnEcsTalk.Values.to_value(composition(state.world, thing))
+      ]
+    end
 
     with {:ok, _} <- build(state, actor, "save", args), do: {:ok, %{eid: thing}}
   end
@@ -1346,7 +1355,7 @@ defmodule MuaWorld do
         delivery = %Delivery{
           to: {:service, "build"},
           message: message,
-          args: args ++ [OdgnEcsTalk.handle(talk, actor)]
+          args: args.() ++ [OdgnEcsTalk.handle(talk, actor)]
         }
 
         {:ok, delivery, &built_text/1}

@@ -36,7 +36,7 @@ const STATE = join(ROOT, DIR, 'state.json');
 
 /** The npm packages odgn-ecs publishes */
 export const PACKAGES = ['@odgn/ecs', '@odgn/ecs-sqlite', '@odgn/ecs-talk'];
-/** The file a package is packed in: `@odgn/ecs` 0.3.0 is odgn-ecs-0.3.0.tgz */
+/** The file a package is packed in: `@odgn/ecs` 0.4.0 is odgn-ecs-0.4.0.tgz */
 const packedAs = (name: string) => name.replace(/^@/, '').replace('/', '-');
 /** The Mix projects that use the three libraries */
 const MIX = ['packages/mua_world', 'packages/mua_server'];

@@ -295,7 +295,7 @@ const placedReply = (reply: Value) => {
 /**
  * One mua World, the TypeScript Host that `MuaWorld` is in Elixir (ADR
  * 0023): it owns the World's store and NorthTalk, and orders every change
- * to it. Each input is one Step of an `ecs-engine`. Output goes to the
+ * to it. Each input is one Step of `@odgn/ecs/engine`. Output goes to the
  * outbox inside the Step's transaction, and reaches subscribers after its
  * commit (ADR 0012). Calls run one at a time, as messages to a process do.
  *
@@ -715,6 +715,9 @@ export const startMuaWorld = async (
     return { eid, maxPlaced, placed };
   };
 
+  const handleIfExists = (eid: Eid) =>
+    exists(store, eid) ? talk.handle(eid).value : nothing;
+
   // The Composer's store or destroy, which the `build` Service checks and
   // carries out, replying the count as for a placed thing
   const putAwayThing = async (
@@ -725,11 +728,7 @@ export const startMuaWorld = async (
   ): Promise<Refused | { eid: Eid; maxPlaced: number; placed: number }> => {
     const asked = await askRequest(s, () => ({
       delivery: {
-        args: [
-          exists(store, thing) ? talk.handle(thing).value : nothing,
-          toValue(verb),
-          talk.handle(actor).value
-        ],
+        args: [handleIfExists(thing), toValue(verb), talk.handle(actor).value],
         message: 'putAway',
         to: { service: 'build' }
       },
@@ -753,11 +752,11 @@ export const startMuaWorld = async (
     s: Step<Value>,
     actor: Eid,
     message: string,
-    args: Value[]
+    args: () => Value[]
   ) => {
     const asked = await askRequest(s, () => ({
       delivery: {
-        args: [...args, talk.handle(actor).value],
+        args: [...args(), talk.handle(actor).value],
         message,
         to: { service: 'build' }
       },
@@ -965,8 +964,8 @@ export const startMuaWorld = async (
         owns(account, character);
         inPlay(character);
         await building(s =>
-          buildEdit(s, character, 'save', [
-            exists(store, eid) ? talk.handle(eid).value : nothing,
+          buildEdit(s, character, 'save', () => [
+            handleIfExists(eid),
             toValue(patch),
             toValue(compositionOf(eid))
           ])
