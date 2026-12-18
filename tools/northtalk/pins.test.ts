@@ -84,16 +84,13 @@ test("checks Mua's manifests, and the releases' or a candidate's", () => {
     expect(released.checkout).toBeUndefined();
     expect(released.ts.map(m => m.label)).toEqual([
       'packages/mua-world/package.json',
-      'packages/mua-world/node_modules/@odgn/ecs-talk/package.json',
-      'packages/mua-world/node_modules/@odgn/ecs-engine/package.json'
+      'packages/mua-world/node_modules/@odgn/ecs-talk/package.json'
     ]);
     expect(released.mix.map(m => m.label)).toEqual([
       'packages/mua_world/mix.exs',
       'packages/mua_server/mix.exs',
       'packages/mua_world/deps/odgn_ecs_talk/impl/elixir/odgn_ecs_talk/mix.exs',
-      'packages/mua_world/deps/odgn_ecs_engine/impl/elixir/odgn_ecs_engine/mix.exs',
-      'packages/mua_server/deps/odgn_ecs_talk/impl/elixir/odgn_ecs_talk/mix.exs',
-      'packages/mua_server/deps/odgn_ecs_engine/impl/elixir/odgn_ecs_engine/mix.exs'
+      'packages/mua_server/deps/odgn_ecs_talk/impl/elixir/odgn_ecs_talk/mix.exs'
     ]);
 
     mkdirSync(join(root, '.odgn-ecs'));
@@ -105,14 +102,12 @@ test("checks Mua's manifests, and the releases' or a candidate's", () => {
     expect(candidate.checkout).toBe('/elsewhere/odgn-ecs');
     expect(candidate.ts.map(m => m.label)).toEqual([
       'packages/mua-world/package.json',
-      'candidate:impl/ts/ecs-talk/package.json',
-      'candidate:impl/ts/ecs-engine/package.json'
+      'candidate:impl/ts/ecs-talk/package.json'
     ]);
     expect(candidate.mix.map(m => m.label)).toEqual([
       'packages/mua_world/mix.exs',
       'packages/mua_server/mix.exs',
-      'candidate:impl/elixir/odgn_ecs_talk/mix.exs',
-      'candidate:impl/elixir/odgn_ecs_engine/mix.exs'
+      'candidate:impl/elixir/odgn_ecs_talk/mix.exs'
     ]);
   } finally {
     rmSync(root, { force: true, recursive: true });

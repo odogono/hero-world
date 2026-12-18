@@ -10,11 +10,13 @@ import {
 
 import {
   isSqliteFile,
+  registerSqliteBackend,
   replaceDatabase,
+  sqliteDb,
   type CreateDatabaseOptions
-} from '@odgn/ecs/db';
+} from '@odgn/ecs-sqlite';
 import { isEDLBuilt, isEDLChanged, migrateEDL } from '@odgn/ecs/edl';
-import { get, put, type Eid } from '@odgn/ecs/store';
+import { closeStore, get, put, type Eid } from '@odgn/ecs/store';
 import { createWorld } from '@odgn/ecs/world';
 
 import { EDL_PATH, SCRIPTS_DIR, reader, type WorldFiles } from './files';
@@ -90,9 +92,10 @@ export const openLocalWorld = async (options: LocalWorldOptions) => {
     roots: { 'mua-scripts': SCRIPTS_DIR }
   };
 
+  registerSqliteBackend();
   const world = await createWorld(components, options.database);
   if (options.requireBuilt && !isEDLBuilt(world)) {
-    world.store.db.close();
+    closeStore(world.store);
     throw new Error('That file is not a saved World');
   }
   if (!isEDLBuilt(world)) {
@@ -111,18 +114,19 @@ export const openLocalWorld = async (options: LocalWorldOptions) => {
     startingRoom: options.startingRoom ?? 'harbour_steps'
   });
   const { store } = mua;
-  store.db.exec(LOCAL_SCHEMA);
+  const db = sqliteDb(store);
+  db.exec(LOCAL_SCHEMA);
   const stored = (key: string) =>
     (
-      store.db.query('SELECT value FROM mua_local WHERE key = ?1', [key]) as {
+      db.query('SELECT value FROM mua_local WHERE key = ?1', [key]) as {
         value: number;
       }[]
     )[0]?.value;
   const keep = (key: string, value: number) =>
-    store.db.exec(
-      'INSERT OR REPLACE INTO mua_local (key, value) VALUES (?1, ?2)',
-      [key, value]
-    );
+    db.exec('INSERT OR REPLACE INTO mua_local (key, value) VALUES (?1, ?2)', [
+      key,
+      value
+    ]);
 
   let account: Eid | undefined = stored('account');
   let character: Eid | undefined = stored('character');
@@ -415,10 +419,10 @@ export const openLocalWorld = async (options: LocalWorldOptions) => {
     /** Closes the World's database */
     close: () => {
       unsubscribe?.();
-      store.db.close();
+      closeStore(store);
     },
     /** The World as an SQLite file's bytes, between Steps */
-    save: () => store.db.export(),
+    save: () => db.export(),
     /**
      * Runs what is due at World time, and tells the client if that closed
      * what it has open; the Worker calls it on a timer

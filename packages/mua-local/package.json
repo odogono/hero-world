@@ -19,9 +19,10 @@
     "e2e": "bun test e2e"
   },
   "dependencies": {
+    "@odgn/ecs-sqlite": "0.4.0",
+    "@odgn/ecs": "0.4.0",
     "@sqlite.org/sqlite-wasm": "^3.54.1-build1",
-    "mua-world": "workspace:*",
-    "@odgn/ecs": "0.1.0"
+    "mua-world": "workspace:*"
   },
   "devDependencies": {
     "playwright": "^1.64.1"

@@ -5,7 +5,7 @@
 // that release was published from (its registry `gitHead`).
 //
 // It checks Mua's direct dependencies (mua-world, mua_world, mua_server) and
-// the odgn-ecs adapter and engine in both languages: the installed releases,
+// the odgn-ecs NorthTalk adapter in both languages: the installed releases,
 // or, while tools/ecs/override.ts has a candidate odgn-ecs checkout enabled,
 // the candidate's. Each of those must pin NorthTalk; a missing pin, a
 // mismatch, or nothing to check fails. Run it after `bun run setup`, which
@@ -88,26 +88,17 @@ export const pinErrors = (
 /** Mua's own, which always pin NorthTalk */
 const MUA_TS = ['packages/mua-world/package.json'];
 const MUA_MIX = ['packages/mua_world/mix.exs', 'packages/mua_server/mix.exs'];
-/** The released odgn-ecs adapter and engine, as installed */
+/** The released odgn-ecs NorthTalk adapter, as installed */
 const RELEASED_TS = [
-  'packages/mua-world/node_modules/@odgn/ecs-talk/package.json',
-  'packages/mua-world/node_modules/@odgn/ecs-engine/package.json'
+  'packages/mua-world/node_modules/@odgn/ecs-talk/package.json'
 ];
-/** Git dependencies, so each is the whole odgn-ecs checkout at the tag */
-const RELEASED_MIX = ['mua_world', 'mua_server'].flatMap(app =>
-  ['odgn_ecs_talk', 'odgn_ecs_engine'].map(
-    lib => `packages/${app}/deps/${lib}/impl/elixir/${lib}/mix.exs`
-  )
+/** Git dependency, so it is the whole odgn-ecs checkout at the tag */
+const RELEASED_MIX = ['mua_world', 'mua_server'].map(
+  app => `packages/${app}/deps/odgn_ecs_talk/impl/elixir/odgn_ecs_talk/mix.exs`
 );
 /** A candidate odgn-ecs checkout's, while one is enabled */
-const CANDIDATE_TS = [
-  'impl/ts/ecs-talk/package.json',
-  'impl/ts/ecs-engine/package.json'
-];
-const CANDIDATE_MIX = [
-  'impl/elixir/odgn_ecs_talk/mix.exs',
-  'impl/elixir/odgn_ecs_engine/mix.exs'
-];
+const CANDIDATE_TS = ['impl/ts/ecs-talk/package.json'];
+const CANDIDATE_MIX = ['impl/elixir/odgn_ecs_talk/mix.exs'];
 
 /** The manifests to check: Mua's, and the releases' or a candidate's */
 export const manifests = (root: string) => {

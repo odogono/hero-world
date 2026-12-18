@@ -1,6 +1,7 @@
 import type { Value } from '@northtalk/ts';
-import type { Delivery, Step } from '@odgn/ecs-engine';
 import { abandon, outcome, type Outcome, type Pending } from '@odgn/ecs-talk';
+import type { Delivery, Step } from '@odgn/ecs/engine';
+import { release, rollbackTo, savepoint } from '@odgn/ecs/store';
 
 /**
  * Requests to Scripts: questions a Script answers with a reply, as
@@ -62,7 +63,7 @@ export type Asked<T> =
  * what setup made, such as a new entity. `{error}` gives up.
  */
 export type Setup<T> =
-  | { delivery: Delivery; read: (value: Value) => T | undefined }
+  | { delivery: Delivery<Value>; read: (value: Value) => T | undefined }
   | { error: unknown };
 
 const SAVEPOINT = 'mua_request';
@@ -77,27 +78,26 @@ const SAVEPOINT = 'mua_request';
  * told.
  */
 export const ask = async <T>(
-  s: Step,
+  s: Step<Value>,
   setup: () => Setup<T>
 ): Promise<Asked<T>> => {
-  const { db } = s.store;
-  db.exec(`SAVEPOINT ${SAVEPOINT}`);
+  savepoint(s.store, SAVEPOINT);
   let asked: Asked<T>;
   try {
     asked = await request(s, setup());
   } catch (error) {
-    db.exec(`ROLLBACK TO ${SAVEPOINT}`);
-    db.exec(`RELEASE ${SAVEPOINT}`);
+    rollbackTo(s.store, SAVEPOINT);
     throw error;
   }
   if (asked.kind !== 'ok') {
-    db.exec(`ROLLBACK TO ${SAVEPOINT}`);
+    rollbackTo(s.store, SAVEPOINT);
+  } else {
+    release(s.store, SAVEPOINT);
   }
-  db.exec(`RELEASE ${SAVEPOINT}`);
   return asked;
 };
 
-const request = async <T>(s: Step, set: Setup<T>): Promise<Asked<T>> => {
+const request = async <T>(s: Step<Value>, set: Setup<T>): Promise<Asked<T>> => {
   if ('error' in set) {
     return { kind: 'failed', why: { error: set.error, kind: 'setup' } };
   }

@@ -4,9 +4,13 @@ import {
   type MuaWorld
 } from 'mua-world';
 
-import type { CreateDatabaseOptions } from '@odgn/ecs/db';
+import {
+  registerSqliteBackend,
+  type CreateDatabaseOptions
+} from '@odgn/ecs-sqlite';
 import { migrateEDL, type MigrationPlan } from '@odgn/ecs/edl';
 import {
+  closeStore,
   components,
   createEntity,
   inSavepoint,
@@ -165,6 +169,7 @@ const load = async (options: PreviewOptions) => {
     readFile,
     roots: { 'mua-scripts': SCRIPTS_DIR }
   };
+  registerSqliteBackend();
   const world = await createWorld(muaComponents, options.database);
   world.executeEDL('tryIt' in source ? TRY_IT_EDL : source.edl, read);
   world.flush();
@@ -471,7 +476,7 @@ const reached = (
 export const openPreviewWorld = async (options: PreviewOptions) => {
   let current = await load(options);
 
-  const close = () => current.store.db.close();
+  const close = () => closeStore(current.store);
 
   // A Definition name, or what the entity is called in the game
   const label = (eid: Eid) => {

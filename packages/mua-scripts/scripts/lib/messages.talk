@@ -58,7 +58,7 @@ end fill
 
 -- a template with its names filled in from `values`
 function render template, values
-  return replace <"{", slot: one or more of <letter or " ">, "}"> in template with fill(slot, values)
+  return replace <"{", slot: one or more of (letter or " "), "}"> in template with fill(slot, values)
 end render
 
 -- the template for a verb: the owner's, else the default

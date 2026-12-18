@@ -925,7 +925,7 @@ defmodule MuaWorld do
   # Calls run one at a time, between Steps, so no transaction is open
   def handle_call({:backup, dest}, _from, state) do
     started = System.monotonic_time()
-    result = MuaWorld.Backup.vacuum_into(state.world.conn, dest)
+    result = MuaWorld.Backup.vacuum_into(OdgnEcs.SQLite.conn!(state.world), dest)
 
     :telemetry.execute(
       [:mua_world, :backup],
@@ -1244,9 +1244,6 @@ defmodule MuaWorld do
 
     asked =
       Request.ask(state.step, fn ->
-        # A rolled-back entity's id comes back for the next one made, so
-        # its Handle is kept: NorthTalk won't make another with the same
-        # id, and an entity made at play has no Lineage, so the Handle fits
         {:ok, thing} = OdgnEcs.create(world)
 
         delivery = %Delivery{
@@ -1269,13 +1266,14 @@ defmodule MuaWorld do
   # carries out, replying the count as for a placed thing
   defp put_away_thing(state, actor, thing, verb) do
     talk = state.talk
+    thing_handle = if OdgnEcs.exists?(state.world, thing), do: OdgnEcsTalk.handle(talk, thing)
 
     asked =
       Request.ask(state.step, fn ->
         delivery = %Delivery{
           to: {:service, "build"},
           message: "putAway",
-          args: [OdgnEcsTalk.handle(talk, thing), verb, OdgnEcsTalk.handle(talk, actor)]
+          args: [thing_handle, verb, OdgnEcsTalk.handle(talk, actor)]
         }
 
         {:ok, delivery, &placed_reply(thing, &1)}
@@ -1317,7 +1315,7 @@ defmodule MuaWorld do
 
   # A placed thing's buildable components, as they stand
   defp composition(world, thing) do
-    for {name, %{buildable: true}} <- world.components,
+    for {name, %{buildable: true}} <- OdgnEcs.definitions(world),
         data = OdgnEcs.get(world, thing, name),
         into: %{},
         do: {name, data}
@@ -1326,9 +1324,10 @@ defmodule MuaWorld do
   # An edit to a placed thing, which the `build` Service checks and writes
   defp save_edit(state, actor, thing, patch) do
     talk = state.talk
+    thing_handle = if OdgnEcs.exists?(state.world, thing), do: OdgnEcsTalk.handle(talk, thing)
 
     args = [
-      OdgnEcsTalk.handle(talk, thing),
+      thing_handle,
       OdgnEcsTalk.Values.to_value(patch),
       OdgnEcsTalk.Values.to_value(composition(state.world, thing))
     ]

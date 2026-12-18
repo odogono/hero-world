@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
-import { DatabaseType } from '@odgn/ecs/db';
+import { DatabaseType, sqliteDb } from '@odgn/ecs-sqlite';
 import { get, remove } from '@odgn/ecs/store';
 
 import { worldFiles } from '../../scripts/files';
@@ -214,7 +214,7 @@ describe('building in a Local World (#292)', () => {
     const account = get(store, character, 'player')?.account as number;
     // as such a save was: no builder, and no Suggestions in the outbox
     remove(store, account, 'builder');
-    store.db.exec('ALTER TABLE mua_outbox DROP COLUMN suggestions');
+    sqliteDb(store).exec('ALTER TABLE mua_outbox DROP COLUMN suggestions');
     first.local.close();
 
     const second = await joined(path);

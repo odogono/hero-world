@@ -41,7 +41,8 @@
     "packages/mua-local": {
       "name": "mua-local",
       "dependencies": {
-        "@odgn/ecs": "0.1.0",
+        "@odgn/ecs": "0.4.0",
+        "@odgn/ecs-sqlite": "0.4.0",
         "@sqlite.org/sqlite-wasm": "^3.54.1-build1",
         "mua-world": "workspace:*",
       },
@@ -55,10 +56,10 @@
     "packages/mua-world": {
       "name": "mua-world",
       "dependencies": {
-        "@northtalk/ts": "0.7.0",
-        "@odgn/ecs": "0.1.0",
-        "@odgn/ecs-engine": "0.1.0",
-        "@odgn/ecs-talk": "0.1.0",
+        "@northtalk/ts": "0.19.0",
+        "@odgn/ecs": "0.4.0",
+        "@odgn/ecs-sqlite": "0.4.0",
+        "@odgn/ecs-talk": "0.4.0",
       },
       "peerDependencies": {
         "typescript": "^6",
@@ -183,13 +184,13 @@
 
     "@nkzw/eslint-plugin": ["@nkzw/eslint-plugin@2.0.0", "", { "peerDependencies": { "eslint": ">= 9" } }, "sha512-IoU8kOqHfnf7se2dGxMD/7RPm6WVjzjOjWSo7FulRx3lJzuZvXioSkT5Nd82l66DH3Pl2whw74lPT1di3KMwFA=="],
 
-    "@northtalk/ts": ["@northtalk/ts@0.7.0", "", {}, "sha512-x1ep3zD9hqLGFESbxy1zHlQte1xP2YY9duDxhOnyZq+Z60U8gQCZG35tmGyS15Smc5Ab5IsssWnO6WifJlCveQ=="],
+    "@northtalk/ts": ["@northtalk/ts@0.19.0", "", {}, "sha512-QnlEEOFYl4qcs0FKJfZSph6MVsAha4wgVfHrJoQsDyIEAMTk1BMxFA1yZimZZkECgVRppWv/SCpmJzVDvCrUWw=="],
 
-    "@odgn/ecs": ["@odgn/ecs@0.1.0", "", { "dependencies": { "@sqlite.org/sqlite-wasm": "^3.54.1-build1" } }, "sha512-U2rM/QST4WKoCROY3TajZD9V22Kz4wmJ2bn7BHmAQBxxh6DXBwGvGqBVUIn0uqQu6d6klU1xvtJ9yZbnpdaaZw=="],
+    "@odgn/ecs": ["@odgn/ecs@0.4.0", "", {}, "sha512-pcXmzy52RZiGtHU42izZzfjoxW4b2MB2E9mmN1u2cpqxoKz5eYSNaGH3sG4EPQmbbdys6EeFR+JPK2Oljs5i8Q=="],
 
-    "@odgn/ecs-engine": ["@odgn/ecs-engine@0.1.0", "", { "dependencies": { "@northtalk/ts": "0.7.0", "@odgn/ecs": "0.1.0", "@odgn/ecs-talk": "0.1.0" } }, "sha512-Ov6G5yZ8+DQSEmAraGxzI9hRu4+3bJpW0/hPwooDqf/4UbcDj+5KfbLXzkvh0+Fd2Ma0H3D/0mA0D6X9tlkx+w=="],
+    "@odgn/ecs-sqlite": ["@odgn/ecs-sqlite@0.4.0", "", { "dependencies": { "@odgn/ecs": "0.4.0", "@sqlite.org/sqlite-wasm": "^3.54.1-build1" } }, "sha512-QZSz3s03V802wf3LtopKrJkCKp+t6kBOiyox29xKgEpJl7Ecle3owqd+xg/Kl0vDUU1hgQXDbVClQEYtuPHhOg=="],
 
-    "@odgn/ecs-talk": ["@odgn/ecs-talk@0.1.0", "", { "dependencies": { "@northtalk/ts": "0.7.0", "@odgn/ecs": "0.1.0" } }, "sha512-6JA7rB3lEW6VYZ+xiS4I8Gzlmjuei6t5Wo3zWLjFS7u+EuwCaS740LaHNNkuLRIgH7sz/XPrhN9qMe9gtoiSyw=="],
+    "@odgn/ecs-talk": ["@odgn/ecs-talk@0.4.0", "", { "dependencies": { "@northtalk/ts": "0.19.0", "@odgn/ecs": "0.4.0" } }, "sha512-sYc5lTHe5LAsTBYZnOfmYWnAql3V97d+H7hXuzSYMGN4EHxA+Y0d8kty1e/l16L4BdO0D4FjCDxtARSL7DF/Ng=="],
 
     "@oxc-parser/binding-android-arm-eabi": ["@oxc-parser/binding-android-arm-eabi@0.155.0", "", { "os": "android", "cpu": "arm" }, "sha512-A6xv7hDtnTm+xlZ7utn6rRQpRMJHRhVr3gjRGqlx0RUX84mNk0pAsy6YN/wWhuOTkaZhRrrzaLxf0NfbH77j2w=="],
 

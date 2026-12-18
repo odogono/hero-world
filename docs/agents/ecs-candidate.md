@@ -1,6 +1,6 @@
 # Testing an unpublished odgn-ecs
 
-Hero World takes its ECS libraries from [odogono/odgn-ecs](https://github.com/odogono/odgn-ecs) ([the plan](https://github.com/odogono/odgn-ecs/blob/main/docs/plans/ecs-extraction.md)). Mua uses its 0.1.0 releases: `0.1.0` on npm, `~> 0.1.0` from Hex for the store and EDL, and the `v0.1.0` tag for the adapter and engine. To try an unpublished change to odgn-ecs here, enable a candidate checkout in their place. Any checkout works, worktrees included:
+Hero World takes its ECS libraries from [odogono/odgn-ecs](https://github.com/odogono/odgn-ecs) ([the plan](https://github.com/odogono/odgn-ecs/blob/main/docs/plans/ecs-extraction.md)). Mua uses its 0.4.0 releases: `0.4.0` on npm, `~> 0.4.0` from Hex for the core and SQLite backend, and the `v0.4.0` tag for the NorthTalk adapter. To try an unpublished change to odgn-ecs here, enable a candidate checkout in their place. Any checkout works, worktrees included:
 
 ```sh
 bun tools/ecs/override.ts enable ~/work/odgn/odgn-ecs   # or any checkout's path
@@ -13,11 +13,11 @@ The checkout needs its dependencies installed (`bun install`, or `bun run setup`
 ## What `enable` does
 
 - **TypeScript:**
-  - It packs the checkout's three npm packages, `@odgn/ecs`, `@odgn/ecs-talk` and `@odgn/ecs-engine`, into `.odgn-ecs/packages`, as npm would publish them.
+  - It packs the checkout's three npm packages, `@odgn/ecs`, `@odgn/ecs-sqlite` and `@odgn/ecs-talk`, into `.odgn-ecs/packages`, as npm would publish them.
   - It makes the root's `overrides` name those tarballs by relative paths, in place of the releases, for Mua and for the packages' own dependencies on each other. Then it runs `bun install`.
 - **Mix:**
   - It links `.odgn-ecs/elixir` to the checkout's `impl/elixir`.
-  - While that link is there, `mua_world` and `mua_server` take all four libraries (`odgn_ecs`, `odgn_edl`, `odgn_ecs_talk` and `odgn_ecs_engine`) from it by path, with `override: true`. That overrides the libraries' own declarations of each other, which name their releases.
+  - While that link is there, `mua_world` and `mua_server` take all three libraries (`odgn_ecs`, `odgn_ecs_sqlite` and `odgn_ecs_talk`) from it by path, with `override: true`. That overrides the libraries' own declarations of each other, which name their releases.
   - No tracked file changes for Mix, and `mix.lock` doesn't either.
 - **Records:** every manifest value it changes, and the lockfiles as they were, go in `.odgn-ecs/state.json`.
 
@@ -29,7 +29,7 @@ It undoes exactly the recorded changes, where the manifest still holds what `ena
 
 ## Checking a candidate
 
-`status` prints where each ECS dependency resolves, for each Mua package and Mix project. It fails if one resolves to the wrong place: anything but the enabled checkout's tarballs and Mix projects, or, with none enabled, anything but the releases from npm, Hex and odgn-ecs's tag. `bun run check:northtalk` also checks the enabled checkout's adapter and engine pins against Mua's.
+`status` prints where each ECS dependency resolves, for each Mua package and Mix project. It fails if one resolves to the wrong place: anything but the enabled checkout's tarballs and Mix projects, or, with none enabled, anything but the releases from npm, Hex and odgn-ecs's tag. `bun run check:northtalk` also checks the enabled checkout's adapter pin against Mua's.
 
 ```sh
 sh tools/ecs/cycle.sh <checkout>       # enable and disable twice; every tracked file as it was

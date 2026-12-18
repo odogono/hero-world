@@ -1,7 +1,9 @@
-import { DatabaseType } from '@odgn/ecs/db';
+import { DatabaseType, registerSqliteBackend } from '@odgn/ecs-sqlite';
 import { createWorld } from '@odgn/ecs/world';
 
 import { components } from '../components';
+
+registerSqliteBackend();
 
 const BASE = `
 entity words {

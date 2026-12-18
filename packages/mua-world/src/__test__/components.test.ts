@@ -5,11 +5,13 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
-import { DatabaseType } from '@odgn/ecs/db';
+import { DatabaseType, registerSqliteBackend } from '@odgn/ecs-sqlite';
 import { toJSON } from '@odgn/ecs/store';
 import { createWorld } from '@odgn/ecs/world';
 
 import { components } from '../index';
+
+registerSqliteBackend();
 
 const SPEC_FILE = join(
   import.meta.dir,

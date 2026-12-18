@@ -1,4 +1,4 @@
-import { scheduleTimer, timersOf, type Timer } from '@odgn/ecs-engine';
+import { scheduleTimer, timersOf, type Timer } from '@odgn/ecs/engine';
 import { get, put, query, remove, type Eid, type Store } from '@odgn/ecs/store';
 
 /**

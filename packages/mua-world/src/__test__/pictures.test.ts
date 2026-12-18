@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
-import { DatabaseType } from '@odgn/ecs/db';
+import { DatabaseType, registerSqliteBackend } from '@odgn/ecs-sqlite';
 import { createWorld } from '@odgn/ecs/world';
 
 import {
@@ -16,6 +16,8 @@ import {
   type PictureUrls
 } from '../index';
 import { join_ } from './mua';
+
+registerSqliteBackend();
 
 const REPO = join(import.meta.dir, '../../../..');
 const SCRIPTS = join(REPO, 'packages/mua-scripts');
