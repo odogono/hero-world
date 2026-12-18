@@ -1,5 +1,7 @@
 # The engine is its own package in both languages
 
+> **Amended upstream ([odgn-ecs ADR 0003](https://github.com/odogono/odgn-ecs/blob/main/docs/adr/0003-package-the-store-edl-and-engine-together.md)):** Once the ECS libraries moved to `odogono/odgn-ecs`, the store, EDL and engine were packaged together in `@odgn/ecs` / `odgn_ecs` (`@odgn/ecs/engine`, `OdgnEcsEngine`), with SQLite (`@odgn/ecs-sqlite` / `odgn_ecs_sqlite`) and the NorthTalk adapter (`@odgn/ecs-talk` / `odgn_ecs_talk`) as optional packages. The engine seam remains separate from `mua`, and the NorthTalk adapter still pins one odgn-talk commit in both languages.
+
 The engine (Step, Delivery, waiting inputs, World time, timers and runs of Systems) moves out of `mua_world` into `odgn_ecs_engine`, with a TypeScript twin, `ecs-engine`, above `ecs` and `ecs-talk`. mua keeps its commands, outbox, notices, identities and NPC queue. ADR 0018 let the engine stay inside mua until a second consumer appeared. The browser is that consumer (ADR 0019), and the Step-level conformance cases need a seam that leaves mua's commands out. This amends ADR 0018.
 
 A host uses the engine through four things: `step(input)`, `advance(world_time)`, which runs each due timer and System as its own Step, `next_deadline()`, and a hook called with each Step's output after its commit. The host owns the wall clock and decides when to call `advance`, so the engine keeps no clock, as the store keeps none.

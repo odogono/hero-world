@@ -1,7 +1,12 @@
 import { components, type MirrorRow, type MirrorSnapshot } from 'mua-world';
 
-import type { CreateDatabaseOptions } from '@odgn/ecs/db';
 import {
+  registerSqliteBackend,
+  sqliteDb,
+  type CreateDatabaseOptions
+} from '@odgn/ecs-sqlite';
+import {
+  closeStore,
   components as componentsOf,
   putMany,
   query,
@@ -49,18 +54,20 @@ export type MirrorReplies = {
  * default where the server's World holds a value the Character can't see.
  */
 export const openMirror = async (database: CreateDatabaseOptions) => {
+  registerSqliteBackend();
   const world = await createWorld(components, database);
   const store: Store = world.store;
+  const db = sqliteDb(store);
   // a mirror holds part of the World: a Reference may name an entity it
   // doesn't hold, and dropping one mustn't touch what refers to it
-  store.db.exec('PRAGMA foreign_keys = OFF');
+  db.exec('PRAGMA foreign_keys = OFF');
 
   let character: Eid | undefined;
   let place: Eid | null = null;
 
   const ensure = (eids: Iterable<Eid>) => {
     for (const eid of eids) {
-      store.db.exec('INSERT OR IGNORE INTO entities (eid) VALUES (?1)', [eid]);
+      db.exec('INSERT OR IGNORE INTO entities (eid) VALUES (?1)', [eid]);
     }
   };
 
@@ -69,7 +76,7 @@ export const openMirror = async (database: CreateDatabaseOptions) => {
     for (const name of store.components.keys()) {
       remove(store, eid, name);
     }
-    store.db.exec('DELETE FROM entities WHERE eid = ?1', [eid]);
+    db.exec('DELETE FROM entities WHERE eid = ?1', [eid]);
   };
 
   const putRows = (rows: Record<string, MirrorRow[]>) => {
@@ -89,7 +96,7 @@ export const openMirror = async (database: CreateDatabaseOptions) => {
   return {
     /** Applies one Step's change set */
     apply: (changes: MirrorChangeSet) => {
-      store.db.transaction(() => {
+      db.transaction(() => {
         for (const eid of changes.gone) {
           drop(eid);
         }
@@ -110,12 +117,12 @@ export const openMirror = async (database: CreateDatabaseOptions) => {
       return character;
     },
 
-    close: () => store.db.close(),
+    close: () => closeStore(store),
 
     /** Replaces the mirror with a fresh snapshot */
     load: (snapshot: MirrorSnapshot) => {
-      store.db.transaction(() => {
-        const held = store.db.query('SELECT eid FROM entities') as {
+      db.transaction(() => {
+        const held = db.query('SELECT eid FROM entities') as {
           eid: Eid;
         }[];
         for (const { eid } of held) {

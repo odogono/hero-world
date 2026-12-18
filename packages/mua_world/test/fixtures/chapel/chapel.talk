@@ -31,7 +31,7 @@ end pray
 
 -- A timer belongs to the entity its Run was delivered to: the chapel.
 on ring role, actor
-  ask clock to now
+  ask clock for now
   tell timer to schedule "bell", it + 2 s, "chime", []
   return "You set the bell swinging."
 end ring

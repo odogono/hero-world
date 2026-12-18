@@ -151,7 +151,8 @@ defmodule MuaWorld.Talk do
       "buildable" =>
         {[args: [], result: %{"list" => "text"}, cost: 1],
          fn [], _ ->
-           {:ok, for({name, %{buildable: true}} <- Enum.sort(world.components), do: name)}
+           {:ok,
+            for({name, %{buildable: true}} <- Enum.sort(OdgnEcs.definitions(world)), do: name)}
          end},
       "command" =>
         {[args: [], result: "any", cost: 1],
@@ -279,7 +280,7 @@ defmodule MuaWorld.Talk do
     {:ok, talk} =
       OdgnEcsTalk.start(world,
         owner: owner,
-        capabilities: [&OdgnEcsEngine.Timers.capability/1, &mua(world, table, &1)],
+        capabilities: [&OdgnEcsTalk.Timers.capability/1, &mua(world, table, &1)],
         limits: limits,
         on_show: &MuaWorld.Tables.tell(world, &1, &2)
       )

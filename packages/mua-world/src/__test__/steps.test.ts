@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
-import { DatabaseType } from '@odgn/ecs/db';
+import { DatabaseType, registerSqliteBackend } from '@odgn/ecs-sqlite';
 import { get, put, type Eid } from '@odgn/ecs/store';
 import { createWorld } from '@odgn/ecs/world';
 
@@ -18,6 +18,8 @@ import {
   type MuaWorld,
   type Told
 } from '../index';
+
+registerSqliteBackend();
 
 const REPO = join(import.meta.dir, '../../../..');
 const SPEC_DIR = join(REPO, 'spec/mua/steps');

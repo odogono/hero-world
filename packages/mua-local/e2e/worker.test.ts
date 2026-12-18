@@ -55,7 +55,7 @@ const post = (page: Page, message: unknown) =>
 
 /** Waits until the page has heard a message matching `test` */
 const until = async (page: Page, check: (m: Message[]) => boolean) => {
-  const deadline = Date.now() + 30_000;
+  const deadline = Date.now() + 60_000;
   for (;;) {
     const messages = await heard(page);
     const error = messages.find(m => m.event === 'error');

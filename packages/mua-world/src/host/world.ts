@@ -1,25 +1,29 @@
-import type { Limits, Value } from '@northtalk/ts';
-import {
-  createEngine,
-  instantUs,
-  removeTimer,
-  timerCapability,
-  type Step,
-  type Timer
-} from '@odgn/ecs-engine';
+import { nothing, type Limits, type Value } from '@northtalk/ts';
 import {
   createEcsTalk,
   fromScript,
+  timerCapability,
   toValue,
   type Outcome
 } from '@odgn/ecs-talk';
 import {
+  createEngine,
+  instantUs,
+  removeTimer,
+  type Step,
+  type Timer
+} from '@odgn/ecs/engine';
+import {
   armSystems,
+  begin,
+  commit,
+  createEntity,
   exists,
   get,
   put,
   query,
   remove,
+  rollback,
   type ChangeSetEntry,
   type Data,
   type Eid,
@@ -143,7 +147,7 @@ type Reply =
   | { kind: 'refused'; message: string }
   | { kind: 'replied'; message: string | null };
 
-type K = (s: Step, result: Result) => unknown;
+type K = (s: Step<Value>, result: Result) => unknown;
 
 const NAME = /^[A-Za-z][\d 'A-Za-z-]{0,19}$/;
 
@@ -291,7 +295,7 @@ const placedReply = (reply: Value) => {
 /**
  * One mua World, the TypeScript Host that `MuaWorld` is in Elixir (ADR
  * 0023): it owns the World's store and NorthTalk, and orders every change
- * to it. Each input is one Step of an `ecs-engine`. Output goes to the
+ * to it. Each input is one Step of `@odgn/ecs/engine`. Output goes to the
  * outbox inside the Step's transaction, and reaches subscribers after its
  * commit (ADR 0012). Calls run one at a time, as messages to a process do.
  *
@@ -313,7 +317,7 @@ export const startMuaWorld = async (
 
   // -- Start ----------------------------------------------------------------
 
-  store.db.exec('BEGIN IMMEDIATE');
+  begin(store);
   let places;
   let pictures: PictureUrls;
   let vocabulary: Vocabulary;
@@ -330,40 +334,51 @@ export const startMuaWorld = async (
     if (wrong.length > 0) {
       throw new Error(`Actions can't be carried out: ${wrong.join('; ')}`);
     }
-    store.db.exec('COMMIT');
+    commit(store);
   } catch (error) {
-    store.db.exec('ROLLBACK');
+    rollback(store);
     throw error;
   }
   const { limbo, system } = places;
 
-  const talk = createEcsTalk(world, {
-    capabilities: [
-      timerCapability(store),
-      muaCapability(store, notices, pictures)
-    ],
-    limits: options.limits,
-    onShow: (eid, line) => tell(store, eid, line)
-  });
-  for (const [name, path] of libraryFiles(
-    vocabulary,
-    roots,
-    options.edlPath ?? '.'
-  )) {
-    talk.addLibrary(name, options.readFile(path!));
+  // Binding every entity Handle and loading Scripts walks EDL lineage
+  // thousands of times; holding one transaction avoids per-query lock
+  // roundtrips on OPFS SQLite.
+  begin(store);
+  let talk: ReturnType<typeof createEcsTalk>;
+  try {
+    talk = createEcsTalk(world, {
+      capabilities: [
+        timerCapability(store),
+        muaCapability(store, notices, pictures)
+      ],
+      limits: options.limits,
+      onShow: (eid, line) => tell(store, eid, line)
+    });
+    for (const [name, path] of libraryFiles(
+      vocabulary,
+      roots,
+      options.edlPath ?? '.'
+    )) {
+      talk.addLibrary(name, options.readFile(path!));
+    }
+    for (const [name, path] of serviceFiles(
+      vocabulary,
+      roots,
+      options.edlPath ?? '.'
+    )) {
+      talk.loadServiceScript(name, options.readFile(path!));
+    }
+    talk.loadScripts(options.readFile);
+    commit(store);
+  } catch (error) {
+    rollback(store);
+    throw error;
   }
-  for (const [name, path] of serviceFiles(
-    vocabulary,
-    roots,
-    options.edlPath ?? '.'
-  )) {
-    talk.loadServiceScript(name, options.readFile(path!));
-  }
-  talk.loadScripts(options.readFile);
 
   const systemValue = () => talk.handle(system).value;
 
-  const systems: System<Step>[] = [
+  const systems: System<Step<Value>>[] = [
     // Every active NPC gets `heartbeat`, for its Scripts to act on
     {
       every: 45_000,
@@ -388,7 +403,7 @@ export const startMuaWorld = async (
   // What a reset does is the lifecycle Service's to decide (ADR 0024), all
   // or nothing; the place's own Scripts hear of it after, if it worked.
   // Returns how many things it moved.
-  const resetPlace = async (s: Step, place: Eid) => {
+  const resetPlace = async (s: Step<Value>, place: Eid) => {
     const asked = await askRequest(s, () => ({
       delivery: {
         args: [talk.handle(place).value],
@@ -411,7 +426,7 @@ export const startMuaWorld = async (
 
   // mua's own `timers`: `reset` resets the place; any other message goes
   // to the entity's Scripts from the system actor
-  const fireLifecycle = async (s: Step, timer: Timer) => {
+  const fireLifecycle = async (s: Step<Value>, timer: Timer) => {
     removeTimer(store, timer);
     if (exists(store, timer.owner)) {
       if (timer.message === 'reset') {
@@ -468,7 +483,7 @@ export const startMuaWorld = async (
     readAt = now;
   };
 
-  const step = <R>(input: (s: Step) => Promise<R> | R) =>
+  const step = <R>(input: (s: Step<Value>) => Promise<R> | R) =>
     engine.step(input, { at: Math.floor(worldMs) });
 
   // -- Dispatch -------------------------------------------------------------
@@ -481,10 +496,10 @@ export const startMuaWorld = async (
    * Run is still waiting, in the Step that sees it end: a Waiting input
    */
   const ask = (
-    s: Step,
+    s: Step<Value>,
     ctx: Context,
     q: Question,
-    k: (s: Step, reply: Reply) => unknown
+    k: (s: Step<Value>, reply: Reply) => unknown
   ) =>
     s.ask(
       {
@@ -501,7 +516,7 @@ export const startMuaWorld = async (
   // Once an action has succeeded, `after<Action>` goes to the same receivers,
   // whose replies are added to its message
   const afterEach = (
-    s: Step,
+    s: Step<Value>,
     ctx: Context,
     qs: Question[],
     result: Result,
@@ -526,7 +541,7 @@ export const startMuaWorld = async (
     });
   };
 
-  const runAction = (s: Step, ctx: Context, k: K) => {
+  const runAction = (s: Step<Value>, ctx: Context, k: K) => {
     const p = plan(store, ctx);
     if (p.kind === 'refused') {
       return k(s, refused(p.message));
@@ -553,7 +568,12 @@ export const startMuaWorld = async (
   };
 
   // The receivers and veto Decisions in turn, then the Action
-  const askEach = (s: Step, ctx: Context, qs: Question[], k: K): unknown => {
+  const askEach = (
+    s: Step<Value>,
+    ctx: Context,
+    qs: Question[],
+    k: K
+  ): unknown => {
     const [q, ...rest] = qs;
     if (!q) {
       return runAction(s, ctx, k);
@@ -578,7 +598,7 @@ export const startMuaWorld = async (
   };
 
   const runCommands = (
-    s: Step,
+    s: Step<Value>,
     actor: Eid,
     commands: readonly BoundCommand[],
     raw: string
@@ -611,7 +631,7 @@ export const startMuaWorld = async (
   };
 
   /** A Character's input: read into commands, which run in turn */
-  const input = (s: Step, actor: Eid, line: string) => {
+  const input = (s: Step<Value>, actor: Eid, line: string) => {
     const [result, changes] = read(store, vocabulary, actor, line);
     if (Object.keys(changes).length > 0) {
       put(store, actor, 'player', {
@@ -629,7 +649,7 @@ export const startMuaWorld = async (
   // -- NPCs -----------------------------------------------------------------
 
   // A bound command skips the parser (ADR 0024)
-  const npcInput = (s: Step, actor: Eid, act: Act) => {
+  const npcInput = (s: Step<Value>, actor: Eid, act: Act) => {
     if (get(store, actor, 'npc')?.active !== true) {
       return undefined;
     }
@@ -676,12 +696,12 @@ export const startMuaWorld = async (
   // places, kept only if it did. A refusal, or a Script that fails, leaves
   // no change, the entity included.
   const placeThing = async (
-    s: Step,
+    s: Step<Value>,
     actor: Eid,
     composition: unknown
   ): Promise<Refused | { eid: Eid; maxPlaced: number; placed: number }> => {
     const asked = await askRequest(s, () => {
-      const thing = store.db.addEntity();
+      const thing = createEntity(store);
       return {
         delivery: {
           args: [
@@ -706,21 +726,20 @@ export const startMuaWorld = async (
     return { eid, maxPlaced, placed };
   };
 
+  const handleIfExists = (eid: Eid) =>
+    exists(store, eid) ? talk.handle(eid).value : nothing;
+
   // The Composer's store or destroy, which the `build` Service checks and
   // carries out, replying the count as for a placed thing
   const putAwayThing = async (
-    s: Step,
+    s: Step<Value>,
     actor: Eid,
     thing: Eid,
     verb: 'destroy' | 'store'
   ): Promise<Refused | { eid: Eid; maxPlaced: number; placed: number }> => {
     const asked = await askRequest(s, () => ({
       delivery: {
-        args: [
-          talk.handle(thing).value,
-          toValue(verb),
-          talk.handle(actor).value
-        ],
+        args: [handleIfExists(thing), toValue(verb), talk.handle(actor).value],
         message: 'putAway',
         to: { service: 'build' }
       },
@@ -741,14 +760,14 @@ export const startMuaWorld = async (
   // keeping what it did only if it replied text, which the actor is told.
   // A refusal, or a Script that fails, writes nothing.
   const buildEdit = async (
-    s: Step,
+    s: Step<Value>,
     actor: Eid,
     message: string,
-    args: Value[]
+    args: () => Value[]
   ) => {
     const asked = await askRequest(s, () => ({
       delivery: {
-        args: [...args, talk.handle(actor).value],
+        args: [...args(), talk.handle(actor).value],
         message,
         to: { service: 'build' }
       },
@@ -763,7 +782,7 @@ export const startMuaWorld = async (
 
   /** Runs a building Step, throwing a refusal as a `MuaWorldError` */
   const building = async <T extends object>(
-    input_: (s: Step) => Promise<Refused | T>
+    input_: (s: Step<Value>) => Promise<Refused | T>
   ) => {
     advanceClock();
     const result = await resultOf(input_);
@@ -785,7 +804,10 @@ export const startMuaWorld = async (
   };
 
   /** Runs `input` as one Step for a Character, returning what it was told */
-  const linesFor = async (character: Eid, input_: (s: Step) => unknown) => {
+  const linesFor = async (
+    character: Eid,
+    input_: (s: Step<Value>) => unknown
+  ) => {
     const result = await step(input_);
     await runNpcs();
     if (!result.ok) {
@@ -796,7 +818,7 @@ export const startMuaWorld = async (
       .map(([, line]) => line);
   };
 
-  const resultOf = async <R>(input_: (s: Step) => Promise<R> | R) => {
+  const resultOf = async <R>(input_: (s: Step<Value>) => Promise<R> | R) => {
     const result = await step(input_);
     if (!result.ok) {
       throw new MuaWorldError('step_failed');
@@ -907,7 +929,7 @@ export const startMuaWorld = async (
     createAccount: () =>
       serial(() =>
         resultOf(() => {
-          const eid = store.db.addEntity();
+          const eid = createEntity(store);
           put(store, eid, 'account', {});
           // Scripts reach an Account through its Characters' `player.account`
           talk.handle(eid);
@@ -932,7 +954,7 @@ export const startMuaWorld = async (
           throw new MuaWorldError('name_taken');
         }
         return resultOf(() => {
-          const eid = store.db.addEntity();
+          const eid = createEntity(store);
           put(store, eid, 'player', { account, name });
           put(store, eid, 'meta', { props: { id: name.toLowerCase() } });
           put(store, eid, 'location', { in: limbo });
@@ -953,8 +975,8 @@ export const startMuaWorld = async (
         owns(account, character);
         inPlay(character);
         await building(s =>
-          buildEdit(s, character, 'save', [
-            talk.handle(eid).value,
+          buildEdit(s, character, 'save', () => [
+            handleIfExists(eid),
             toValue(patch),
             toValue(compositionOf(eid))
           ])
@@ -1063,9 +1085,9 @@ export const startMuaWorld = async (
      */
     subscribe: (character: Eid, fn: Hear, { onEditing }: Listener = {}) =>
       serial(() => {
-        store.db.exec('BEGIN IMMEDIATE');
+        begin(store);
         const left = takeNotices(store, character);
-        store.db.exec('COMMIT');
+        commit(store);
         for (const line of left) {
           fn(line);
         }

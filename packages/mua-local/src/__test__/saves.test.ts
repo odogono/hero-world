@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { Database } from 'bun:sqlite';
 import { describe, expect, test } from 'bun:test';
 
-import { DatabaseType, isSqliteFile } from '@odgn/ecs/db';
+import { DatabaseType, isSqliteFile } from '@odgn/ecs-sqlite';
 
 import { worldFiles } from '../../scripts/files';
 import { EDL_PATH } from '../files';

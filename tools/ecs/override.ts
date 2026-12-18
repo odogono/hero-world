@@ -10,7 +10,7 @@
 // `enable` packs the checkout's three npm packages into .odgn-ecs/packages
 // and installs those tarballs in place of the releases, with the root's
 // `overrides`. It links .odgn-ecs/elixir to the checkout's
-// Mix projects, which mua_world and mua_server then use for all four
+// Mix projects, which mua_world and mua_server then use for all three
 // libraries. Every change it makes to a manifest is recorded in
 // .odgn-ecs/state.json, with the lockfiles as they were, and `disable`
 // undoes exactly those changes: edits made meanwhile are kept. Nothing it
@@ -35,10 +35,10 @@ export const DIR = '.odgn-ecs';
 const STATE = join(ROOT, DIR, 'state.json');
 
 /** The npm packages odgn-ecs publishes */
-export const PACKAGES = ['@odgn/ecs', '@odgn/ecs-talk', '@odgn/ecs-engine'];
-/** The file a package is packed in: `@odgn/ecs` 0.1.0 is odgn-ecs-0.1.0.tgz */
+export const PACKAGES = ['@odgn/ecs', '@odgn/ecs-sqlite', '@odgn/ecs-talk'];
+/** The file a package is packed in: `@odgn/ecs` 0.4.0 is odgn-ecs-0.4.0.tgz */
 const packedAs = (name: string) => name.replace(/^@/, '').replace('/', '-');
-/** The Mix projects that use the four libraries */
+/** The Mix projects that use the three libraries */
 const MIX = ['packages/mua_world', 'packages/mua_server'];
 const LOCKS = ['bun.lock', ...MIX.map(m => `${m}/mix.lock`)];
 
@@ -360,12 +360,12 @@ const mixDepsOf = (dir: string): Record<string, MixDep> => {
   return found;
 };
 
-/** The four libraries, which each Mix project must take from one place */
-const APPS = ['odgn_ecs', 'odgn_edl', 'odgn_ecs_talk', 'odgn_ecs_engine'];
+/** The three libraries, which each Mix project must take from one place */
+const APPS = ['odgn_ecs', 'odgn_ecs_sqlite', 'odgn_ecs_talk'];
 
 /**
  * What is wrong with a released library in a Mix project, if anything: the
- * store and EDL must come from Hex, the adapter and engine from odgn-ecs's
+ * core and SQLite backend must come from Hex, the adapter from odgn-ecs's
  * tag, locked at `version`, and at that version once compiled. `git` and
  * `version` are the project's `@ecs_git` and `@ecs_version`.
  */
@@ -378,7 +378,7 @@ export const mixReleaseProblem = (
   if (!dep) {
     return 'not in mix deps';
   }
-  const hex = app === 'odgn_ecs' || app === 'odgn_edl';
+  const hex = app === 'odgn_ecs' || app === 'odgn_ecs_sqlite';
   const source = hex ? 'Hex package' : `${git} - v${version}`;
   if (dep.source !== source) {
     return `from ${dep.source}, not ${source}`;

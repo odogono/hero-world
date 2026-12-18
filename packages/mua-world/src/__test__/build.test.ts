@@ -4,7 +4,13 @@
 // Whether each may be done is the build Service Script's.
 import { describe, expect, test } from 'bun:test';
 
-import { exists, get, put, query } from '@odgn/ecs/store';
+import {
+  entities as allEntities,
+  exists,
+  get,
+  put,
+  query
+} from '@odgn/ecs/store';
 
 import { MuaWorldError, type MuaWorld } from '../index';
 import { join_, start, where } from './mua';
@@ -128,12 +134,7 @@ describe('placing a composed thing (#258)', () => {
 
   test('a refused placing leaves no entity behind', async () => {
     const { ada, mua } = await setup();
-    const entities = () =>
-      (
-        mua.store.db.query('SELECT count(*) AS n FROM entities') as {
-          n: number;
-        }[]
-      )[0]!.n;
+    const entities = () => allEntities(mua.store).length;
     const before = entities();
     expect(await refusal(place(mua, ada))).toBe("You can't build.");
     expect(entities()).toBe(before);

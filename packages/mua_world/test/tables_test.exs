@@ -2,11 +2,13 @@ defmodule MuaWorld.TablesTest do
   use ExUnit.Case, async: true
 
   alias OdgnEcs.SQL
+  alias OdgnEcs.SQLite
 
   test "moves World time and Waiting inputs into the engine's tables (ADR 0022)" do
     {:ok, world} = OdgnEcs.open(":memory:")
+    conn = SQLite.conn!(world)
 
-    SQL.exec!(world.conn, """
+    SQL.exec!(conn, """
     CREATE TABLE mua_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE mua_waiting (id INTEGER PRIMARY KEY, character INTEGER NOT NULL, command TEXT NOT NULL);
     INSERT INTO mua_meta (key, value) VALUES ('world_time', '12345');
@@ -25,15 +27,16 @@ defmodule MuaWorld.TablesTest do
            ]
 
     assert SQL.all!(
-             world.conn,
+             conn,
              "SELECT name FROM sqlite_master WHERE name IN ('mua_meta', 'mua_waiting')"
            ) == []
   end
 
   test "moves them inside a Migration's transaction too, and its rollback undoes the move" do
     {:ok, world} = OdgnEcs.open(":memory:")
+    conn = SQLite.conn!(world)
 
-    SQL.exec!(world.conn, """
+    SQL.exec!(conn, """
     CREATE TABLE mua_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     INSERT INTO mua_meta (key, value) VALUES ('world_time', '12345');
     """)
@@ -44,7 +47,7 @@ defmodule MuaWorld.TablesTest do
     assert OdgnEcsEngine.Tables.world_time(world) == 12_345
     :ok = OdgnEcs.rollback(world)
 
-    assert SQL.all!(world.conn, "SELECT value FROM mua_meta") == [["12345"]]
+    assert SQL.all!(conn, "SELECT value FROM mua_meta") == [["12345"]]
 
     :ok = OdgnEcs.begin(world)
     :ok = MuaWorld.Tables.ensure(world)
@@ -54,8 +57,9 @@ defmodule MuaWorld.TablesTest do
 
   test "an outbox from before Suggestions gains them, and its lines keep" do
     {:ok, world} = OdgnEcs.open(":memory:")
+    conn = SQLite.conn!(world)
 
-    SQL.exec!(world.conn, """
+    SQL.exec!(conn, """
     CREATE TABLE mua_outbox (id INTEGER PRIMARY KEY, character INTEGER NOT NULL, text TEXT NOT NULL);
     INSERT INTO mua_outbox (character, text) VALUES (7, 'You wake.');
     """)

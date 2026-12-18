@@ -3,11 +3,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { DatabaseType } from '@odgn/ecs/db';
+import { DatabaseType, registerSqliteBackend } from '@odgn/ecs-sqlite';
 import { get } from '@odgn/ecs/store';
 import { createWorld } from '@odgn/ecs/world';
 
 import { components, startMuaWorld, type MuaWorld } from '../index';
+
+registerSqliteBackend();
 
 const REPO = join(import.meta.dir, '../../../..');
 const SCRIPTS = join(REPO, 'packages/mua-scripts');

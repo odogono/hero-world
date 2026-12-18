@@ -32,7 +32,21 @@ defmodule MuaWorld.Case do
         |> Keyword.merge(opts)
       )
 
+    stop_on_exit(world)
     world
+  end
+
+  @doc "Stops a World started in a test when the test ends, freeing its NorthTalk reactor."
+  def stop_on_exit(world) do
+    ExUnit.Callbacks.on_exit(fn ->
+      if Process.alive?(world) do
+        try do
+          GenServer.stop(world)
+        catch
+          :exit, _ -> :ok
+        end
+      end
+    end)
   end
 
   defp starting_room("main"), do: "harbour_steps"

@@ -2,7 +2,7 @@
 // the base EDL and their mirror, never the server's World.
 import { describe, expect, test } from 'bun:test';
 
-import { DatabaseType } from '@odgn/ecs/db';
+import { DatabaseType } from '@odgn/ecs-sqlite';
 import { get } from '@odgn/ecs/store';
 
 import { worldFiles } from '../../scripts/files';

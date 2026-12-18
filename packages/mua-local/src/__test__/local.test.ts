@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
 
-import { DatabaseType } from '@odgn/ecs/db';
+import { DatabaseType } from '@odgn/ecs-sqlite';
 
 import { worldFiles, worldPictures } from '../../scripts/files';
 import { EDL_PATH } from '../files';
@@ -129,7 +129,7 @@ describe('a Local World', () => {
     const first = await open(path);
     await first.local.receive({ name: 'Ada', type: 'join' });
     await first.local.receive({ ref: 1, text: 'north', type: 'command' });
-    first.local.world.store.db.close();
+    first.local.close();
 
     const second = await open(path);
     await second.local.receive({ name: 'someone else', type: 'join' });
@@ -144,7 +144,7 @@ describe('a Local World', () => {
     const path = join(mkdtempSync(join(tmpdir(), 'mua-local-')), 'world.db');
     const first = await open(path);
     await first.local.receive({ name: 'Ada', type: 'join' });
-    first.local.world.store.db.close();
+    first.local.close();
 
     const edl = `${FILES[EDL_PATH]!}
 entity boathouse : room {

@@ -9,7 +9,7 @@ on unlock role, actor
   end if
   put the name of the described of the indirect of cmd into thing
   tell mua to announce the in of the location of actor, the name of the player of actor & " fiddles with the puzzle box.", actor
-  ask clock to now
+  ask clock for now
   tell timer to schedule "settle", it + 1 s, "settle", []
   return "You press the " & thing & " into a gap between the panels."
 end unlock

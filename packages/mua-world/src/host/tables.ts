@@ -1,5 +1,6 @@
-import { ensureTables, takeWaiting } from '@odgn/ecs-engine';
+import { sqliteDb } from '@odgn/ecs-sqlite';
 import { elements } from '@odgn/ecs-talk';
+import { ensureTables, takeWaiting } from '@odgn/ecs/engine';
 import { get, type Eid, type Store } from '@odgn/ecs/store';
 
 /**
@@ -14,14 +15,17 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS mua_npc_queue (id INTEGER PRIMARY KEY, actor INTEGER NOT NULL, text TEXT NOT NULL)'
 ];
 
-const rows = <T>(store: Store, sql: string, args: unknown[] = []) =>
-  (args.length > 0 ? store.db.query(sql, args) : store.db.query(sql)) as T[];
+const rows = <T>(store: Store, sql: string, args: unknown[] = []) => {
+  const db = sqliteDb(store);
+  return (args.length > 0 ? db.query(sql, args) : db.query(sql)) as T[];
+};
 
 /** Creates mua's tables and the engine's */
 export const ensureMuaTables = (store: Store) => {
   ensureTables(store);
+  const db = sqliteDb(store);
   for (const sql of SCHEMA) {
-    store.db.exec(sql);
+    db.exec(sql);
   }
   // a World made before a line could offer Suggestions (#275, #292)
   const hasSuggestions =
@@ -30,7 +34,7 @@ export const ensureMuaTables = (store: Store) => {
       "SELECT 1 FROM pragma_table_info('mua_outbox') WHERE name = 'suggestions'"
     ).length > 0;
   if (!hasSuggestions) {
-    store.db.exec('ALTER TABLE mua_outbox ADD COLUMN suggestions TEXT');
+    db.exec('ALTER TABLE mua_outbox ADD COLUMN suggestions TEXT');
   }
   // a World made before places had Pictures (ADR 0027)
   const hasPicture =
@@ -39,7 +43,7 @@ export const ensureMuaTables = (store: Store) => {
       "SELECT 1 FROM pragma_table_info('mua_outbox') WHERE name = 'picture'"
     ).length > 0;
   if (!hasPicture) {
-    store.db.exec('ALTER TABLE mua_outbox ADD COLUMN picture TEXT');
+    db.exec('ALTER TABLE mua_outbox ADD COLUMN picture TEXT');
   }
 };
 
@@ -74,11 +78,11 @@ export const output = (
   suggestions: string[] = []
 ) =>
   suggestions.length > 0
-    ? store.db.exec(
+    ? sqliteDb(store).exec(
         'INSERT INTO mua_outbox (character, text, suggestions) VALUES (?1, ?2, ?3)',
         [character, text, JSON.stringify(suggestions)]
       )
-    : store.db.exec(
+    : sqliteDb(store).exec(
         'INSERT INTO mua_outbox (character, text) VALUES (?1, ?2)',
         [character, text]
       );
@@ -88,7 +92,7 @@ export const output = (
  * `text` is the place's name, for anything that reads lines as text.
  */
 export const outputPicture = (store: Store, character: Eid, picture: Picture) =>
-  store.db.exec(
+  sqliteDb(store).exec(
     'INSERT INTO mua_outbox (character, text, picture) VALUES (?1, ?2, ?3)',
     [character, picture.name, JSON.stringify(picture)]
   );
@@ -123,7 +127,7 @@ export const takeOutbox = (store: Store): Line[] => {
     store,
     'SELECT character, text, suggestions, picture FROM mua_outbox ORDER BY id'
   );
-  store.db.exec('DELETE FROM mua_outbox');
+  sqliteDb(store).exec('DELETE FROM mua_outbox');
   return out.map(({ character, picture, suggestions, text }): Line => {
     if (picture !== null) {
       const { alt, name, src, url } = JSON.parse(picture) as Picture;
@@ -140,16 +144,17 @@ export const takeOutbox = (store: Store): Line[] => {
  * Character, and clears the outbox. Returns how many were abandoned.
  */
 export const abandonWaiting = (store: Store): number => {
+  const db = sqliteDb(store);
   const waiting = takeWaiting(store);
   for (const { actor, input } of waiting) {
     if (actor !== null) {
-      store.db.exec(
-        'INSERT INTO mua_notices (character, text) VALUES (?1, ?2)',
-        [actor, `The world was restarted, and "${input}" was abandoned.`]
-      );
+      db.exec('INSERT INTO mua_notices (character, text) VALUES (?1, ?2)', [
+        actor,
+        `The world was restarted, and "${input}" was abandoned.`
+      ]);
     }
   }
-  store.db.exec('DELETE FROM mua_outbox');
+  db.exec('DELETE FROM mua_outbox');
   return waiting.length;
 };
 
@@ -159,7 +164,9 @@ export const takeNotices = (store: Store, character: Eid): string[] => {
     'SELECT text FROM mua_notices WHERE character = ?1 ORDER BY id',
     [character]
   ).map(r => r.text);
-  store.db.exec('DELETE FROM mua_notices WHERE character = ?1', [character]);
+  sqliteDb(store).exec('DELETE FROM mua_notices WHERE character = ?1', [
+    character
+  ]);
   return notices;
 };
 
@@ -171,10 +178,13 @@ export type Act = Record<string, unknown> | string;
  * as `MuaWorld.Tables` keeps it: a line of text, or `{"bound": command}`
  */
 export const queueAct = (store: Store, actor: Eid, command: Act) =>
-  store.db.exec('INSERT INTO mua_npc_queue (actor, text) VALUES (?1, ?2)', [
-    actor,
-    typeof command === 'string' ? command : JSON.stringify({ bound: command })
-  ]);
+  sqliteDb(store).exec(
+    'INSERT INTO mua_npc_queue (actor, text) VALUES (?1, ?2)',
+    [
+      actor,
+      typeof command === 'string' ? command : JSON.stringify({ bound: command })
+    ]
+  );
 
 const decodeAct = (text: string): Act => {
   if (text.startsWith('{')) {
@@ -198,4 +208,4 @@ export const queuedActs = (store: Store) =>
   ).map(({ actor, id, text }) => ({ act: decodeAct(text), actor, id }));
 
 export const deleteAct = (store: Store, id: number) =>
-  store.db.exec('DELETE FROM mua_npc_queue WHERE id = ?1', [id]);
+  sqliteDb(store).exec('DELETE FROM mua_npc_queue WHERE id = ?1', [id]);

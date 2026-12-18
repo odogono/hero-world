@@ -7,6 +7,7 @@ defmodule MuaWorld.Tables do
   inputs are the engine's (`OdgnEcsEngine.Tables`, ADR 0022).
   """
   alias OdgnEcs.SQL
+  alias OdgnEcs.SQLite
 
   @schema """
   CREATE TABLE IF NOT EXISTS mua_outbox (id INTEGER PRIMARY KEY, character INTEGER NOT NULL, text TEXT NOT NULL, suggestions TEXT, picture TEXT);
@@ -25,7 +26,8 @@ defmodule MuaWorld.Tables do
   has them. Local Worlds came after it, so the TypeScript Host never meets
   them (#309).
   """
-  def ensure(%OdgnEcs{conn: conn} = world) do
+  def ensure(%OdgnEcs{} = world) do
+    conn = SQLite.conn!(world)
     OdgnEcsEngine.Tables.ensure(world)
     SQL.exec!(conn, @schema)
 
@@ -105,14 +107,17 @@ defmodule MuaWorld.Tables do
   """
   def output(world, character, text, suggestions \\ [])
 
-  def output(%OdgnEcs{conn: conn}, character, text, []),
+  def output(%OdgnEcs{} = world, character, text, []),
     do:
-      SQL.run!(conn, "INSERT INTO mua_outbox (character, text) VALUES (?1, ?2)", [character, text])
+      SQL.run!(SQLite.conn!(world), "INSERT INTO mua_outbox (character, text) VALUES (?1, ?2)", [
+        character,
+        text
+      ])
 
-  def output(%OdgnEcs{conn: conn}, character, text, suggestions),
+  def output(%OdgnEcs{} = world, character, text, suggestions),
     do:
       SQL.run!(
-        conn,
+        SQLite.conn!(world),
         "INSERT INTO mua_outbox (character, text, suggestions) VALUES (?1, ?2, ?3)",
         [character, text, Jason.encode!(suggestions)]
       )
@@ -122,10 +127,10 @@ defmodule MuaWorld.Tables do
   `MuaWorld.Pictures.line/3`'s `%{picture: picture}`. Its `text` is the
   place's name, for anything that reads lines as text.
   """
-  def picture(%OdgnEcs{conn: conn}, character, %{picture: picture}),
+  def picture(%OdgnEcs{} = world, character, %{picture: picture}),
     do:
       SQL.run!(
-        conn,
+        SQLite.conn!(world),
         "INSERT INTO mua_outbox (character, text, picture) VALUES (?1, ?2, ?3)",
         [character, picture.name, Jason.encode!(picture)]
       )
@@ -135,7 +140,9 @@ defmodule MuaWorld.Tables do
   Each line is its text, `%{text, suggestions}` when it offers any, or
   `%{picture: %{src, url, name, alt}}` for a place's Picture.
   """
-  def take_outbox(%OdgnEcs{conn: conn}) do
+  def take_outbox(%OdgnEcs{} = world) do
+    conn = SQLite.conn!(world)
+
     rows =
       for [c, t, s, p] <-
             SQL.all!(
@@ -153,7 +160,8 @@ defmodule MuaWorld.Tables do
   (`OdgnEcsEngine.Tables.take_waiting/1`) into a notice for its Character,
   and clears the outbox. Returns how many were abandoned.
   """
-  def abandon_waiting(%OdgnEcs{conn: conn} = world) do
+  def abandon_waiting(%OdgnEcs{} = world) do
+    conn = SQLite.conn!(world)
     waiting = OdgnEcsEngine.Tables.take_waiting(world)
 
     for %{actor: character, input: command} <- waiting, character != nil do
@@ -167,7 +175,9 @@ defmodule MuaWorld.Tables do
     length(waiting)
   end
 
-  def take_notices(%OdgnEcs{conn: conn}, character) do
+  def take_notices(%OdgnEcs{} = world, character) do
+    conn = SQLite.conn!(world)
+
     notices =
       for [t] <-
             SQL.all!(conn, "SELECT text FROM mua_notices WHERE character = ?1 ORDER BY id", [
@@ -183,15 +193,19 @@ defmodule MuaWorld.Tables do
   Queues a command an NPC's Script asked it to carry out (`mua act`): a
   line of text, or a bound command as a map, kept as JSON.
   """
-  def queue_act(%OdgnEcs{conn: conn}, actor, command) do
+  def queue_act(%OdgnEcs{} = world, actor, command) do
     text = if is_map(command), do: Jason.encode!(%{"bound" => command}), else: command
-    SQL.run!(conn, "INSERT INTO mua_npc_queue (actor, text) VALUES (?1, ?2)", [actor, text])
+
+    SQL.run!(SQLite.conn!(world), "INSERT INTO mua_npc_queue (actor, text) VALUES (?1, ?2)", [
+      actor,
+      text
+    ])
   end
 
   @doc "The queued NPC commands, oldest first, as `{id, actor, command}`."
-  def queued_acts(%OdgnEcs{conn: conn}) do
+  def queued_acts(%OdgnEcs{} = world) do
     for [id, actor, text] <-
-          SQL.all!(conn, "SELECT id, actor, text FROM mua_npc_queue ORDER BY id"),
+          SQL.all!(SQLite.conn!(world), "SELECT id, actor, text FROM mua_npc_queue ORDER BY id"),
         do: {id, actor, decode_act(text)}
   end
 
@@ -204,20 +218,20 @@ defmodule MuaWorld.Tables do
 
   defp decode_act(text), do: text
 
-  def delete_act(%OdgnEcs{conn: conn}, id),
-    do: SQL.run!(conn, "DELETE FROM mua_npc_queue WHERE id = ?1", [id])
+  def delete_act(%OdgnEcs{} = world, id),
+    do: SQL.run!(SQLite.conn!(world), "DELETE FROM mua_npc_queue WHERE id = ?1", [id])
 
   @doc "The Account a sign-in identity (`sub`) maps to, or `nil`."
-  def account_for(%OdgnEcs{conn: conn}, sub) do
-    case SQL.one!(conn, "SELECT account FROM mua_identities WHERE sub = ?1", [sub]) do
+  def account_for(%OdgnEcs{} = world, sub) do
+    case SQL.one!(SQLite.conn!(world), "SELECT account FROM mua_identities WHERE sub = ?1", [sub]) do
       [account] -> account
       nil -> nil
     end
   end
 
-  def put_identity(%OdgnEcs{conn: conn}, sub, email, account) do
+  def put_identity(%OdgnEcs{} = world, sub, email, account) do
     SQL.run!(
-      conn,
+      SQLite.conn!(world),
       "INSERT INTO mua_identities (sub, email, account) VALUES (?1, ?2, ?3) " <>
         "ON CONFLICT(sub) DO UPDATE SET email = excluded.email",
       [sub, email, account]

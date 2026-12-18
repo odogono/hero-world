@@ -7,7 +7,7 @@ Game libraries and the games built on them: Elixir (Mix) packages, and a Bun wor
 - `packages/mua_world`: the mua text adventure's World, in Elixir: gameplay, NorthTalk Scripts and the EDL content. See `packages/mua_world/AGENTS.md`.
 - `packages/mua_server`: the Phoenix server a browser plays through. See `packages/mua_server/AGENTS.md`.
 - `packages/mua_client`: the Preact browser client, and the `bun run load` load test.
-- **The ECS libraries** (`@odgn/ecs`, `@odgn/ecs-talk`, `@odgn/ecs-engine` on npm; `odgn_ecs`, `odgn_edl`, `odgn_ecs_talk`, `odgn_ecs_engine` in Mix) are odogono/odgn-ecs's 0.1.0 releases, which `bun run setup` installs. Change them in [odogono/odgn-ecs](https://github.com/odogono/odgn-ecs), not here. Only to try an unpublished change to them here, enable a candidate checkout ([docs/agents/ecs-candidate.md](docs/agents/ecs-candidate.md)), and disable it before committing.
+- **The ECS libraries** (`@odgn/ecs`, `@odgn/ecs-sqlite`, `@odgn/ecs-talk` on npm; `odgn_ecs`, `odgn_ecs_sqlite`, `odgn_ecs_talk` in Mix) are odogono/odgn-ecs's 0.4.0 releases, which `bun run setup` installs. Change them in [odogono/odgn-ecs](https://github.com/odogono/odgn-ecs), not here. Only to try an unpublished change to them here, enable a candidate checkout ([docs/agents/ecs-candidate.md](docs/agents/ecs-candidate.md)), and disable it before committing.
 - `packages/mua-local`: a Local World: the main World in a Web Worker with sqlite-wasm in OPFS, for offline play (ADR 0023).
 - `packages/helpers` (`odgn-helpers`): logging, strings, `trycatch`.
 - `tools/`: commit, changelog and typecheck scripts.

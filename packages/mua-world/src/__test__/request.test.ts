@@ -3,14 +3,16 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { Value } from '@northtalk/ts';
-import { createEngine, type Step } from '@odgn/ecs-engine';
+import { DatabaseType, registerSqliteBackend } from '@odgn/ecs-sqlite';
 import { createEcsTalk, toValue, type Outcome } from '@odgn/ecs-talk';
 import { defineComponent, s } from '@odgn/ecs/component';
-import { DatabaseType } from '@odgn/ecs/db';
+import { createEngine, type Step } from '@odgn/ecs/engine';
 import { createEntity, get, put, query } from '@odgn/ecs/store';
 import { createWorld } from '@odgn/ecs/world';
 
 import { ask, replyOf } from '../host/request';
+
+registerSqliteBackend();
 
 const mark = defineComponent({ id: 'mark', schema: { n: s.number() } });
 
@@ -48,7 +50,7 @@ const setup = async () => {
   const talk = createEcsTalk(world, {});
   talk.putServiceScript('probe', PROBE, { limits: { fuelPerRun: 5000 } });
   const thing = createEntity(store);
-  return { engine: createEngine(store, talk), store, thing };
+  return { engine: createEngine(store, talk), store, talk, thing };
 };
 
 const read = (v: Value) => v.asText();
@@ -60,16 +62,16 @@ const read = (v: Value) => v.asText();
  */
 const asking = async (
   message: string,
-  before: (s: Step) => { error: unknown } | undefined = () => undefined
+  before: (s: Step<Value>) => { error: unknown } | undefined = () => undefined
 ) => {
-  const { engine, store, thing } = await setup();
+  const { engine, store, talk, thing } = await setup();
   const result = await engine.step(s =>
     ask(s, () => {
       const failed = before(s);
       return (
         failed ?? {
           delivery: {
-            args: [s.talk.handle(thing).value],
+            args: [talk.handle(thing).value],
             message,
             to: { service: 'probe' }
           },

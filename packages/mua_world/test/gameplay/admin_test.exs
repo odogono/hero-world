@@ -82,7 +82,7 @@ defmodule MuaWorld.AdminTest do
       put it into lamp
       moveTo lamp, actor
       show actor, "You shouldn't see this."
-      ask clock to now
+      ask clock for now
       tell timer to schedule "never", it + 5 s, "never", []
       return 1 / 0
       """)

@@ -491,7 +491,22 @@ defmodule MuaWorld do
   # NorthTalk's owner holds the connection too, through the callbacks.
   @impl true
   def terminate(_reason, state) do
-    if state.talk, do: NorthTalk.close(state.talk.owner)
+    if state.talk do
+      if Process.alive?(state.talk.owner) do
+        try do
+          OdgnEcsTalk.close(state.talk)
+        catch
+          :exit, _ -> :ok
+        end
+
+        try do
+          NorthTalk.close(state.talk.owner)
+        catch
+          :exit, _ -> :ok
+        end
+      end
+    end
+
     if state.world, do: OdgnEcs.close(state.world)
     if state.path, do: Lock.release(state.path)
     :ok
@@ -925,7 +940,7 @@ defmodule MuaWorld do
   # Calls run one at a time, between Steps, so no transaction is open
   def handle_call({:backup, dest}, _from, state) do
     started = System.monotonic_time()
-    result = MuaWorld.Backup.vacuum_into(state.world.conn, dest)
+    result = MuaWorld.Backup.vacuum_into(OdgnEcs.SQLite.conn!(state.world), dest)
 
     :telemetry.execute(
       [:mua_world, :backup],
@@ -1244,9 +1259,8 @@ defmodule MuaWorld do
 
     asked =
       Request.ask(state.step, fn ->
-        # A rolled-back entity's id comes back for the next one made, so
-        # its Handle is kept: NorthTalk won't make another with the same
-        # id, and an entity made at play has no Lineage, so the Handle fits
+        # odgn-ecs 0.4.0 keeps Entity IDs increasing until the Store closes, so
+        # a rolled-back entity's retired Handle won't collide with the next creation
         {:ok, thing} = OdgnEcs.create(world)
 
         delivery = %Delivery{
@@ -1275,7 +1289,11 @@ defmodule MuaWorld do
         delivery = %Delivery{
           to: {:service, "build"},
           message: "putAway",
-          args: [OdgnEcsTalk.handle(talk, thing), verb, OdgnEcsTalk.handle(talk, actor)]
+          args: [
+            handle_if_exists(state.world, talk, thing),
+            verb,
+            OdgnEcsTalk.handle(talk, actor)
+          ]
         }
 
         {:ok, delivery, &placed_reply(thing, &1)}
@@ -1317,21 +1335,26 @@ defmodule MuaWorld do
 
   # A placed thing's buildable components, as they stand
   defp composition(world, thing) do
-    for {name, %{buildable: true}} <- world.components,
+    for {name, %{buildable: true}} <- OdgnEcs.definitions(world),
         data = OdgnEcs.get(world, thing, name),
         into: %{},
         do: {name, data}
   end
 
+  defp handle_if_exists(world, talk, eid),
+    do: if(OdgnEcs.exists?(world, eid), do: OdgnEcsTalk.handle(talk, eid))
+
   # An edit to a placed thing, which the `build` Service checks and writes
   defp save_edit(state, actor, thing, patch) do
     talk = state.talk
 
-    args = [
-      OdgnEcsTalk.handle(talk, thing),
-      OdgnEcsTalk.Values.to_value(patch),
-      OdgnEcsTalk.Values.to_value(composition(state.world, thing))
-    ]
+    args = fn ->
+      [
+        handle_if_exists(state.world, talk, thing),
+        OdgnEcsTalk.Values.to_value(patch),
+        OdgnEcsTalk.Values.to_value(composition(state.world, thing))
+      ]
+    end
 
     with {:ok, _} <- build(state, actor, "save", args), do: {:ok, %{eid: thing}}
   end
@@ -1347,7 +1370,7 @@ defmodule MuaWorld do
         delivery = %Delivery{
           to: {:service, "build"},
           message: message,
-          args: args ++ [OdgnEcsTalk.handle(talk, actor)]
+          args: args.() ++ [OdgnEcsTalk.handle(talk, actor)]
         }
 
         {:ok, delivery, &built_text/1}

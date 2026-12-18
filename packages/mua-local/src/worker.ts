@@ -43,7 +43,22 @@ const enqueue = (fn: () => unknown) => {
   queue = queue.then(fn).catch(report);
 };
 
-setInterval(() => enqueue(() => host.tick()), TICK_MS);
+// Schedule the next tick only after the previous one finishes, as Elixir's
+// `Process.send_after` does, so slow OPFS writes never pile ticks ahead of
+// user messages in the queue.
+const scheduleTick = () =>
+  setTimeout(
+    () =>
+      enqueue(async () => {
+        try {
+          await host.tick();
+        } finally {
+          scheduleTick();
+        }
+      }),
+    TICK_MS
+  );
+scheduleTick();
 
 scope.addEventListener('message', (event: MessageEvent<ToWorld>) =>
   enqueue(() => host.receive(event.data))

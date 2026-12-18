@@ -1,6 +1,6 @@
 # mua_world
 
-The Elixir World for mua: one process that owns the World's SQLite database and its NorthTalk instance, and orders every change to it ([ADR 0015](../../docs/adr/0015-the-world-process-drives-northtalk-and-commits-once-per-step.md)). The World is an [`odgn_ecs`](../odgn_ecs) store, built from EDL by [`odgn_edl`](../odgn_edl) once and resumed after, and its Scripts run through [`odgn_ecs_talk`](../odgn_ecs_talk). It runs mua's gameplay (#103).
+The Elixir World for mua: one process that owns the World's SQLite database and its NorthTalk instance, and orders every change to it ([ADR 0015](../../docs/adr/0015-the-world-process-drives-northtalk-and-commits-once-per-step.md)). The World uses `odgn_ecs` (store, `OdgnEdl` and `OdgnEcsEngine`) with `odgn_ecs_sqlite` for SQLite persistence and `odgn_ecs_talk` for Scripts, from [odogono/odgn-ecs](https://github.com/odogono/odgn-ecs). It runs mua's gameplay (#103).
 
 It builds and tests with Mix alone:
 
@@ -13,7 +13,7 @@ NorthTalk's Elixir Host isn't on Hex yet, so `mix.exs` pins it to a commit of od
 
 ## How it works
 
-- **One Step at a time:** a command or a due timer is one Step: the input, then Pumps until the Group is idle, then one `COMMIT`. Output confirming the Step reaches subscribers only after the commit ([ADR 0012](../../docs/adr/0012-world-changes-commit-before-success-is-published.md)). The Steps, World time, timers, Systems and Waiting inputs are [`odgn_ecs_engine`](../odgn_ecs_engine)'s ([ADR 0021](../../docs/adr/0021-the-engine-is-its-own-package-in-both-languages.md)); the World is its Host and keeps the clock. A command whose Step fails, such as one that raises, rolls back whole and is answered `{:error, :step_failed}`. A failed `COMMIT` stops the World, which restarts from what was committed.
+- **One Step at a time:** a command or a due timer is one Step: the input, then Pumps until the Group is idle, then one `COMMIT`. Output confirming the Step reaches subscribers only after the commit ([ADR 0012](../../docs/adr/0012-world-changes-commit-before-success-is-published.md)). The Steps, World time, timers, Systems and Waiting inputs are `OdgnEcsEngine`'s ([ADR 0021](../../docs/adr/0021-the-engine-is-its-own-package-in-both-languages.md)); the World is its Host and keeps the clock. A command whose Step fails, such as one that raises, rolls back whole and is answered `{:error, :step_failed}`. A failed `COMMIT` stops the World, which restarts from what was committed.
 - **Callbacks use the connection directly:** they run in Tasks while the World process is blocked in `pump`, so there is one writer and no wait cycle. Each Segment is a `SAVEPOINT`, released when the Segment commits and rolled back with it.
 - **What Scripts get:**
   - What `odgn_ecs_talk` offers: Handles, the Message Path, `world`, `clock` and `timer`.
