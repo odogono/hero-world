@@ -491,7 +491,22 @@ defmodule MuaWorld do
   # NorthTalk's owner holds the connection too, through the callbacks.
   @impl true
   def terminate(_reason, state) do
-    if state.talk, do: NorthTalk.close(state.talk.owner)
+    if state.talk do
+      if Process.alive?(state.talk.owner) do
+        try do
+          OdgnEcsTalk.close(state.talk)
+        catch
+          :exit, _ -> :ok
+        end
+
+        try do
+          NorthTalk.close(state.talk.owner)
+        catch
+          :exit, _ -> :ok
+        end
+      end
+    end
+
     if state.world, do: OdgnEcs.close(state.world)
     if state.path, do: Lock.release(state.path)
     :ok

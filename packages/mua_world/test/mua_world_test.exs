@@ -11,6 +11,7 @@ defmodule MuaWorldTest do
     {:ok, world} =
       MuaWorld.start([path: path, edl: @edl, tick: :manual, starting_room: "chapel"] ++ opts)
 
+    MuaWorld.Case.stop_on_exit(world)
     world
   end
 
