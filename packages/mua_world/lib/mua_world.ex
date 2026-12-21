@@ -1259,7 +1259,7 @@ defmodule MuaWorld do
 
     asked =
       Request.ask(state.step, fn ->
-        # odgn-ecs 0.4.0 keeps Entity IDs increasing until the Store closes, so
+        # odgn-ecs (since 0.4.0) keeps Entity IDs increasing until the Store closes, so
         # a rolled-back entity's retired Handle won't collide with the next creation
         {:ok, thing} = OdgnEcs.create(world)
 

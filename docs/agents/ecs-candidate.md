@@ -1,6 +1,6 @@
 # Testing an unpublished odgn-ecs
 
-Hero World takes its ECS libraries from [odogono/odgn-ecs](https://github.com/odogono/odgn-ecs) ([the plan](https://github.com/odogono/odgn-ecs/blob/main/docs/plans/ecs-extraction.md)). Mua uses its 0.4.0 releases: `0.4.0` on npm, `~> 0.4.0` from Hex for the core and SQLite backend, and the `v0.4.0` tag for the NorthTalk adapter. To try an unpublished change to odgn-ecs here, enable a candidate checkout in their place. Any checkout works, worktrees included:
+Hero World takes its ECS libraries from [odogono/odgn-ecs](https://github.com/odogono/odgn-ecs) ([the plan](https://github.com/odogono/odgn-ecs/blob/main/docs/plans/ecs-extraction.md)). Mua uses its 0.5.0 releases: `0.5.0` on npm, `~> 0.5.0` from Hex for the core and SQLite backend, and the `v0.5.0` tag for the NorthTalk adapter. To try an unpublished change to odgn-ecs here, enable a candidate checkout in their place. Any checkout works, worktrees included:
 
 ```sh
 bun tools/ecs/override.ts enable ~/work/odgn/odgn-ecs   # or any checkout's path
