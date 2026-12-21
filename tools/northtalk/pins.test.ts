@@ -4,26 +4,36 @@ import { join } from 'node:path';
 
 import { expect, test } from 'bun:test';
 
-import { manifests, mixRef, pinErrors, tsVersion } from './pins';
+import {
+  manifests,
+  mixVersion,
+  pinErrors,
+  releaseCommit,
+  tsVersion
+} from './pins';
 
 const HEAD = '5bae9a9938925d7609476726b4cc8b5acd33277e';
-const heads = (v: string) => (v === '0.7.0' ? HEAD : undefined);
+const heads = (v: string) => (v === '0.20.0' ? HEAD : undefined);
+const commits = (v: string) => (v === '0.7.0' ? HEAD : undefined);
 
-test('reads the ref a mix.exs pins', () => {
-  const source = `{:north_talk,\n github: "odogono/odgn-talk",\n sparse: "impl/elixir",\n ref: "${HEAD}"},`;
-  expect(mixRef(source)).toBe(HEAD);
-  expect(mixRef('{:jason, "~> 1.4"}')).toBeUndefined();
+test('reads the exact Hex release a mix.exs names', () => {
+  expect(mixVersion('{:north_talk, "== 0.7.0"},')).toBe('0.7.0');
+  expect(mixVersion('{:north_talk, "~> 0.7.0"},')).toBeUndefined();
+  expect(
+    mixVersion(
+      `{:north_talk,\n github: "odogono/odgn-talk",\n ref: "${HEAD}"},`
+    )
+  ).toBeUndefined();
+  expect(mixVersion('{:jason, "~> 1.4"}')).toBeUndefined();
 });
 
 test('reads the active pin, never a commented-out one', () => {
-  const active = `{:north_talk, github: "odogono/odgn-talk", ref: "${HEAD}"}`;
-  expect(mixRef(`# {:north_talk, ref: "abcdef"}\n${active}`)).toBe(HEAD);
-  expect(mixRef(`${active} # was ref: "abcdef"`)).toBe(HEAD);
-  expect(
-    mixRef('    # {:north_talk, github: "odogono/odgn-talk", ref: "abcdef"},')
-  ).toBeUndefined();
+  const active = '{:north_talk, "== 0.7.0"}';
+  expect(mixVersion(`# {:north_talk, "== 0.6.0"}\n${active}`)).toBe('0.7.0');
+  expect(mixVersion(`${active} # was "== 0.6.0"`)).toBe('0.7.0');
+  expect(mixVersion('    # {:north_talk, "== 0.7.0"},')).toBeUndefined();
   // a # in a string is no comment
-  expect(mixRef(`x = "#{y}"\n${active}`)).toBe(HEAD);
+  expect(mixVersion(`x = "#{y}"\n${active}`)).toBe('0.7.0');
 });
 
 test('reads only an exact @northtalk/ts version', () => {
@@ -33,12 +43,20 @@ test('reads only an exact @northtalk/ts version', () => {
   ).toBeUndefined();
 });
 
+test('peels an annotated tag to its commit', () => {
+  const tag = 'refs/tags/elixir-v0.7.0';
+  expect(releaseCommit(tag, `abc\t${tag}\n${HEAD}\t${tag}^{}\n`)).toBe(HEAD);
+  expect(releaseCommit(tag, `${HEAD}\t${tag}\n`)).toBe(HEAD);
+  expect(releaseCommit(tag, '')).toBeUndefined();
+});
+
 test('accepts every manifest on one pairing', () => {
   expect(
     pinErrors(
-      [{ file: 'a/package.json', pin: '0.7.0' }],
-      [{ file: 'a/mix.exs', pin: HEAD }],
-      heads
+      [{ file: 'a/package.json', pin: '0.20.0' }],
+      [{ file: 'a/mix.exs', pin: '0.7.0' }],
+      heads,
+      commits
     )
   ).toEqual([]);
 });
@@ -47,32 +65,61 @@ test('rejects a missing pin, a mismatch, and nothing to check', () => {
   expect(
     pinErrors(
       [
-        { file: 'a/package.json', pin: '0.7.0' },
+        { file: 'a/package.json', pin: '0.20.0' },
         { file: 'candidate:b/package.json', pin: undefined }
       ],
       [
-        { file: 'a/mix.exs', pin: HEAD },
-        { file: 'candidate:b/mix.exs', pin: 'abc123' },
+        { file: 'a/mix.exs', pin: '0.7.0' },
         { file: 'c/mix.exs', pin: undefined }
       ],
-      heads
+      heads,
+      commits
     )
   ).toEqual([
     'candidate:b/package.json must depend on an exact @northtalk/ts version',
-    'c/mix.exs must pin north_talk to a ref',
-    `candidate:b/mix.exs pins odgn-talk abc123, but @northtalk/ts 0.7.0 is ${HEAD}`
+    'c/mix.exs must depend on an exact north_talk Hex version'
   ]);
   expect(
     pinErrors(
+      [{ file: 'a/package.json', pin: '0.20.0' }],
       [
-        { file: 'a/package.json', pin: '0.7.0' },
-        { file: 'b/package.json', pin: '0.8.0' }
+        { file: 'a/mix.exs', pin: '0.7.0' },
+        { file: 'candidate:b/mix.exs', pin: '0.6.0' }
       ],
-      [{ file: 'a/mix.exs', pin: HEAD }],
-      heads
+      heads,
+      v => (v === '0.6.0' ? 'abc123' : commits(v))
+    )[0]
+  ).toContain('different north_talk releases');
+  expect(
+    pinErrors(
+      [{ file: 'a/package.json', pin: '0.20.0' }],
+      [{ file: 'a/mix.exs', pin: '0.6.0' }],
+      heads,
+      v => (v === '0.6.0' ? 'abc123' : undefined)
+    )
+  ).toEqual([
+    `north_talk 0.6.0 is abc123, but @northtalk/ts 0.20.0 is ${HEAD}`
+  ]);
+  expect(
+    pinErrors(
+      [{ file: 'a/package.json', pin: '0.20.0' }],
+      [{ file: 'a/mix.exs', pin: '0.9.0' }],
+      heads,
+      commits
+    )
+  ).toEqual(['north_talk 0.9.0 has no elixir-v0.9.0 tag']);
+  expect(
+    pinErrors(
+      [
+        { file: 'a/package.json', pin: '0.20.0' },
+        { file: 'b/package.json', pin: '0.21.0' }
+      ],
+      [{ file: 'a/mix.exs', pin: '0.7.0' }],
+      heads,
+      commits
     )[0]
   ).toContain('different @northtalk/ts releases');
-  expect(pinErrors([], [], heads)).toEqual([
+  expect(pinErrors([], [], heads, commits)).toEqual([
     'found no package.json or no mix.exs to check'
   ]);
 });
